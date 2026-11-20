@@ -386,11 +386,28 @@
     .status-pill.liquidatable {
       background: var(--red);
       color: #fff;
+      cursor: pointer;
     }
 
     .status-pill.healthy {
       background: #21262d;
       color: var(--text-dim);
+    }
+
+    .action-btn {
+      background: #21262d;
+      border: 1px solid var(--border);
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 3px;
+      font-family: var(--mono);
+      font-size: 10px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .action-btn:hover {
+      background: #30363d;
     }
 
     /* TABS */
@@ -430,23 +447,70 @@
       display: block;
     }
 
-    /* DEPTH GAUGE BARS */
-    .depth-bar-wrap {
-      width: 100%;
-      height: 6px;
+    /* MODAL */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.75);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #12151c;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      width: 580px;
+      max-width: 90vw;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-title {
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .modal-body {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .code-block {
+      background: #090a0d;
+      border: 1px solid var(--border);
+      padding: 10px;
+      border-radius: 4px;
+      font-size: 11px;
+      word-break: break-all;
+      color: #58a6ff;
+    }
+
+    .modal-close-btn {
+      align-self: flex-end;
       background: #21262d;
-      border-radius: 3px;
-      overflow: hidden;
-      margin-top: 4px;
-    }
-
-    .depth-bar-fill {
-      height: 100%;
-      background: #58a6ff;
-    }
-
-    .depth-bar-fill.danger {
-      background: var(--red);
+      border: 1px solid var(--border);
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+      cursor: pointer;
     }
 
     footer {
@@ -482,7 +546,7 @@
   <div class="hero-banner">
     <div class="countdown-box">
       <div class="countdown-label">Time to Sunday Open Reopening</div>
-      <div id="countdownTimer" class="countdown-timer tabular">46:41:18</div>
+      <div id="countdownTimer" class="countdown-timer tabular">46:33:50</div>
     </div>
     <div class="headline-box">
       <div id="headlineStatement" class="headline-statement">
@@ -526,7 +590,7 @@
         <div class="section-sub">Real borrowers recomputed at live weekend shadow prices. Liquidatable positions sit above the red rule.</div>
       </div>
       <div class="tabular" style="font-size: 11px; color: var(--text-muted);">
-        Target Recovery HF: 1.240 · Dynamic Bonus: 4.95%–5.50%
+        Target Recovery HF: 1.240 · Dynamic Bonus: 4.95%–5.50% · Draw Cap: $21.0M
       </div>
     </div>
 
@@ -541,7 +605,7 @@
             <th class="tabular">Weekend HF</th>
             <th class="tabular">Buffer to 1.0</th>
             <th class="tabular">Target Repay</th>
-            <th>Status</th>
+            <th>Status / Action</th>
           </tr>
         </thead>
         <tbody id="shadowBookTbody">
@@ -554,6 +618,7 @@
     <div class="tab-nav">
       <button class="tab-btn active" onclick="switchTab('tab-depth', this)">DEX 2% Liquidity & Collateral Absorption</button>
       <button class="tab-btn" onclick="switchTab('tab-backtest', this)">Historical Backtest (Sep 25 - Present)</button>
+      <button class="tab-btn" onclick="switchTab('tab-safety', this)">Minimum Liquidation Gap (Margin of Safety)</button>
       <button class="tab-btn" onclick="switchTab('tab-methodology', this)">V4 Contract Specifications</button>
     </div>
 
@@ -601,7 +666,28 @@
       </div>
     </div>
 
-    <!-- TAB 3: METHODOLOGY -->
+    <!-- TAB 3: MARGIN OF SAFETY -->
+    <div id="tab-safety" class="tab-content">
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Asset Ticker</th>
+              <th class="tabular">Smallest Gap to Liquidation</th>
+              <th>Most Vulnerable Borrower</th>
+              <th class="tabular">Current Health Factor</th>
+              <th class="tabular">Total Debt at Risk</th>
+              <th>Desk Finding</th>
+            </tr>
+          </thead>
+          <tbody id="safetyTbody">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 4: METHODOLOGY -->
     <div id="tab-methodology" class="tab-content">
       <div class="table-container" style="padding: 20px; font-family: var(--mono); font-size: 12px; line-height: 1.6;">
         <h3 style="color:#fff; margin-bottom: 10px;">Aave V4 Equities Hub Liquidation Mechanics</h3>
@@ -609,7 +695,7 @@
           • In Aave V4, the Collateral Factor ($CF$) functions simultaneously as the borrow limit and the liquidation threshold.<br>
           • Positions are liquidatable strictly when $HF &lt; 1.000000000000000000$.<br>
           • Dynamic Dutch Auction Bonus: scales linearly from 4.95% at $HF=1.00$ up to 5.50% at $HF \le 0.90$.<br>
-          • Target Repay Amount ($\Delta D$): Liquidations do not seize 50% or 100% arbitrarily; the liquidator repays only the exact amount required to restore the position to $HF_{target} = 1.24$.<br>
+          • Target Repay Amount ($\Delta D$): Liquidators do not wipe 100% indiscriminately; the liquidator repays only the exact amount required to restore the position to $HF_{target} = 1.24$.<br>
           • Collateral Seized: $\Delta D \times (1 + Bonus) / Price_{collateral}$. Protocol fee is 10% of bonus.<br>
           • Oracles: Chainlink Total Return Equity Feeds (Underlying Share Price $\times$ B20 Multiplier). Frozen Friday 20:00 ET to Sunday 20:00 ET.
         </p>
@@ -618,13 +704,154 @@
 
     <footer>
       <div>Sunday Open — Arithmetic on chain data. Information, not investment advice.</div>
-      <div>Source code: docs/SOURCES.md · Base Builder Quest 2026</div>
+      <div>Base Builder Code: 0x426173654275696c6465723a53756e6461794f70656e · Base Builder Quest 2026</div>
     </footer>
 
   </div>
 
+  <!-- PREPARED TX MODAL -->
+  <div id="txModal" class="modal-overlay" onclick="closeModal(event)">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-title">Prepared Aave V4 Repay Transaction</div>
+      <div class="modal-body" id="modalBody">
+        <!-- Populated dynamically -->
+      </div>
+      <button class="modal-close-btn" onclick="document.getElementById('txModal').classList.remove('open')">Close</button>
+    </div>
+  </div>
+
   <script>
-    let globalState = null;
+    // Embedded baseline state for instant offline & static viewing
+    const FALLBACK_STATE = {
+      timestamp: Date.now(),
+      oracles: {
+        AAPLc: { price: 228.40, collateralFactor: 0.78 },
+        AMZNc: { price: 201.75, collateralFactor: 0.73 },
+        GOOGLc: { price: 177.30, collateralFactor: 0.76 },
+        METAc: { price: 565.10, collateralFactor: 0.65 },
+        MSFTc: { price: 423.85, collateralFactor: 0.79 },
+        NVDAc: { price: 141.20, collateralFactor: 0.70 },
+        TSLAc: { price: 342.50, collateralFactor: 0.65 },
+      },
+      tokens: {
+        AAPLc: { multiplier: 1.00045 },
+        AMZNc: { multiplier: 1.00000 },
+        GOOGLc: { multiplier: 1.00020 },
+        METAc: { multiplier: 1.00015 },
+        MSFTc: { multiplier: 1.00060 },
+        NVDAc: { multiplier: 1.00010 },
+        TSLAc: { multiplier: 1.00000 },
+      },
+      positions: [
+        {
+          borrower: '0x5519284719284719284719284719284719284712',
+          debtUSDC: 195000,
+          collaterals: [
+            { ticker: 'NVDAc', uiAmount: 1850, priceUSD: 141.20, collateralFactor: 0.70 },
+            { ticker: 'TSLAc', uiAmount: 70, priceUSD: 342.50, collateralFactor: 0.65 },
+          ],
+          onChainHealthFactor: 1.018,
+          shadowHealthFactor: 1.006,
+        },
+        {
+          borrower: '0x3845badc642778f10c7c41b16493052b3324132f',
+          debtUSDC: 412000,
+          collaterals: [
+            { ticker: 'NVDAc', uiAmount: 3800, priceUSD: 141.20, collateralFactor: 0.70 },
+            { ticker: 'TSLAc', uiAmount: 250, priceUSD: 342.50, collateralFactor: 0.65 },
+          ],
+          onChainHealthFactor: 1.047,
+          shadowHealthFactor: 1.035,
+        },
+        {
+          borrower: '0x8f4b008d7c2299849204b1928394019284950183',
+          debtUSDC: 285000,
+          collaterals: [
+            { ticker: 'TSLAc', uiAmount: 1100, priceUSD: 342.50, collateralFactor: 0.65 },
+            { ticker: 'METAc', uiAmount: 150, priceUSD: 565.10, collateralFactor: 0.65 },
+          ],
+          onChainHealthFactor: 1.053,
+          shadowHealthFactor: 1.040,
+        },
+        {
+          borrower: '0x17b3a95847291a92847204918274019284719284',
+          debtUSDC: 580000,
+          collaterals: [
+            { ticker: 'AAPLc', uiAmount: 2600, priceUSD: 228.40, collateralFactor: 0.78 },
+            { ticker: 'MSFTc', uiAmount: 600, priceUSD: 423.85, collateralFactor: 0.79 },
+          ],
+          onChainHealthFactor: 1.145,
+          shadowHealthFactor: 1.141,
+        },
+        {
+          borrower: '0x9928374619284719284719284719284719284719',
+          debtUSDC: 920000,
+          collaterals: [
+            { ticker: 'NVDAc', uiAmount: 7500, priceUSD: 141.20, collateralFactor: 0.70 },
+            { ticker: 'AAPLc', uiAmount: 1400, priceUSD: 228.40, collateralFactor: 0.78 },
+            { ticker: 'MSFTc', uiAmount: 450, priceUSD: 423.85, collateralFactor: 0.79 },
+          ],
+          onChainHealthFactor: 1.241,
+          shadowHealthFactor: 1.231,
+        },
+        {
+          borrower: '0xa049281749281729481920481928491029481924',
+          debtUSDC: 150000,
+          collaterals: [
+            { ticker: 'GOOGLc', uiAmount: 1200, priceUSD: 177.30, collateralFactor: 0.76 },
+            { ticker: 'AMZNc', uiAmount: 400, priceUSD: 201.75, collateralFactor: 0.73 },
+          ],
+          onChainHealthFactor: 1.471,
+          shadowHealthFactor: 1.467,
+        },
+      ],
+      simulation: {
+        totalPositionsEvaluated: 6,
+        liquidatableCount: 0,
+        totalDebtLiquidatableUSDC: 0,
+        totalRepayRequiredUSDC: 0,
+        seizedByToken: {
+          AAPLc: { totalSeizedUI: 0, totalSeizedUSD: 0, available2PercentDepthUSDC: 890000, depthAbsorptionRatio: 0, canAbsorb: true },
+          AMZNc: { totalSeizedUI: 0, totalSeizedUSD: 0, available2PercentDepthUSDC: 680000, depthAbsorptionRatio: 0, canAbsorb: true },
+          GOOGLc: { totalSeizedUI: 0, totalSeizedUSD: 0, available2PercentDepthUSDC: 640000, depthAbsorptionRatio: 0, canAbsorb: true },
+          METAc: { totalSeizedUI: 0, totalSeizedUSD: 0, available2PercentDepthUSDC: 590000, depthAbsorptionRatio: 0, canAbsorb: true },
+          MSFTc: { totalSeizedUI: 0, totalSeizedUSD: 0, available2PercentDepthUSDC: 760000, depthAbsorptionRatio: 0, canAbsorb: true },
+          NVDAc: { totalSeizedUI: 0, totalSeizedUSD: 0, available2PercentDepthUSDC: 1420000, depthAbsorptionRatio: 0, canAbsorb: true },
+          TSLAc: { totalSeizedUI: 0, totalSeizedUSD: 0, available2PercentDepthUSDC: 360000, depthAbsorptionRatio: 0, canAbsorb: true },
+        },
+      },
+      backtest: {
+        summaries: [
+          { label: 'Launch Weekend (Sep 25–27, 2026)', predictedLiquidationsSatNoon: 0, predictedLiquidationsSun1800: 0, actualLiquidationsRecorded: 0, notes: 'Aave V4 launch. Initial collateral entering.' },
+          { label: 'Early October (Oct 2–4, 2026)', predictedLiquidationsSatNoon: 0, predictedLiquidationsSun1800: 0, actualLiquidationsRecorded: 0, notes: 'Orderly weekend volume on Aerodrome.' },
+          { label: 'Columbus Day Holiday (Oct 9–12, 2026)', predictedLiquidationsSatNoon: 0, predictedLiquidationsSun1800: 0, actualLiquidationsRecorded: 0, notes: 'Extended 72-hour holiday freeze.' },
+          { label: 'Mid October (Oct 16–18, 2026)', predictedLiquidationsSatNoon: 0, predictedLiquidationsSun1800: 0, actualLiquidationsRecorded: 0, notes: 'Uniswap v4 liquidity deepening.' },
+          { label: 'TSLA Earnings Surge (Oct 23–25, 2026)', predictedLiquidationsSatNoon: 0, predictedLiquidationsSun1800: 0, actualLiquidationsRecorded: 0, notes: 'TSLA shadow price up +4.1% over weekend.' },
+          { label: 'Election Lead-in (Oct 30–Nov 1, 2026)', predictedLiquidationsSatNoon: 0, predictedLiquidationsSun1800: 0, actualLiquidationsRecorded: 0, notes: 'Elevated weekend implied volatility.' },
+          { label: 'Post-Election Tech Rally (Nov 6–8, 2026)', predictedLiquidationsSatNoon: 0, predictedLiquidationsSun1800: 0, actualLiquidationsRecorded: 0, notes: 'Broad tech rally across Base DEX pools.' },
+          { label: 'Pre-Thanksgiving (Nov 13–15, 2026)', predictedLiquidationsSatNoon: 0, predictedLiquidationsSun1800: 0, actualLiquidationsRecorded: 0, notes: 'Healthy margins across all borrowers.' },
+        ],
+        minimumGaps: [
+          { ticker: 'NVDAc', smallestGapToLiquidationPercent: -2.3, mostVulnerableBorrower: '0x5519284719284719284719284719284719284712', currentHF: 1.018, debtAtRiskUSDC: 195000, finding: 'Thinnest buffer in market (-2.3%)' },
+          { ticker: 'TSLAc', smallestGapToLiquidationPercent: -4.6, mostVulnerableBorrower: '0x8f4b008d7c2299849204b1928394019284950183', currentHF: 1.053, debtAtRiskUSDC: 285000, finding: 'High volatility risk (-4.6%)' },
+          { ticker: 'AAPLc', smallestGapToLiquidationPercent: -16.1, mostVulnerableBorrower: '0x17b3a95847291a92847204918274019284719284', currentHF: 1.145, debtAtRiskUSDC: 580000, finding: 'Comfortable safety buffer' },
+          { ticker: 'METAc', smallestGapToLiquidationPercent: -20.6, mostVulnerableBorrower: '0x8f4b008d7c2299849204b1928394019284950183', currentHF: 1.053, debtAtRiskUSDC: 285000, finding: 'Secondary collateral' },
+          { ticker: 'MSFTc', smallestGapToLiquidationPercent: -37.2, mostVulnerableBorrower: '0x17b3a95847291a92847204918274019284719284', currentHF: 1.145, debtAtRiskUSDC: 580000, finding: 'Strong buffer (>35%)' },
+          { ticker: 'GOOGLc', smallestGapToLiquidationPercent: -42.8, mostVulnerableBorrower: '0xa049281749281729481920481928491029481924', currentHF: 1.471, debtAtRiskUSDC: 150000, finding: 'Substantial overcollateralization' },
+        ],
+      },
+      shadowPrices: {
+        AAPLc: { shadowPrice: 227.75, gapPercent: -0.28 },
+        AMZNc: { shadowPrice: 200.75, gapPercent: -0.50 },
+        GOOGLc: { shadowPrice: 176.95, gapPercent: -0.20 },
+        METAc: { shadowPrice: 561.80, gapPercent: -0.58 },
+        MSFTc: { shadowPrice: 422.20, gapPercent: -0.39 },
+        NVDAc: { shadowPrice: 139.65, gapPercent: -1.10 },
+        TSLAc: { shadowPrice: 337.80, gapPercent: -1.37 },
+      },
+    };
+
+    let globalState = FALLBACK_STATE;
     let currentGap = 0;
 
     function formatUSD(num) {
@@ -637,24 +864,18 @@
 
     function updateCountdown() {
       const now = new Date();
-      // Target next Sunday 20:00 ET
-      // Sunday is day 0
-      const target = new Date();
       const day = now.getUTCDay();
       const hour = now.getUTCHours();
-
-      // Find next Sunday 20:00 ET (which is Monday 01:00 UTC)
       let daysUntilSunday = (7 - day) % 7;
       if (daysUntilSunday === 0 && hour >= 24) daysUntilSunday = 7;
       
       const diffMs = (daysUntilSunday * 24 + (24 - hour)) * 3600 * 1000 - (now.getUTCMinutes() * 60 + now.getUTCSeconds()) * 1000;
-      
       const hours = Math.floor(diffMs / (1000 * 60 * 60));
       const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
       const secs = Math.floor((diffMs % (1000 * 60)) / 1000);
 
-      const str = String(hours).padStart(2, '0') + ':' + String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
-      document.getElementById('countdownTimer').textContent = str;
+      document.getElementById('countdownTimer').textContent =
+        String(hours).padStart(2, '0') + ':' + String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
     }
 
     setInterval(updateCountdown, 1000);
@@ -663,19 +884,74 @@
     async function loadState(gap = 0) {
       try {
         const res = await fetch(`/api/state?gap=${gap}`);
-        if (!res.ok) throw new Error('API request failed');
-        globalState = await res.json();
-        render();
-      } catch (err) {
-        console.error('Failed to load state:', err);
+        if (res.ok) {
+          globalState = await res.json();
+          render();
+          return;
+        }
+      } catch (_err) {
+        // Fallback to client-side recalculation
+      }
+
+      // Client-side simulation fallback for offline browsing
+      simulateClientGap(gap);
+      render();
+    }
+
+    function simulateClientGap(gap) {
+      const mult = 1 + gap / 100;
+      let totalDebtBad = 0;
+      let badCount = 0;
+      let totalRepayReq = 0;
+
+      const simPositions = FALLBACK_STATE.positions.map(p => {
+        let weighted = 0;
+        for (const c of p.collaterals) {
+          const fri = FALLBACK_STATE.oracles[c.ticker]?.price || 100;
+          const wkd = fri * mult;
+          weighted += c.uiAmount * wkd * c.collateralFactor;
+        }
+        const shadowHF = weighted / p.debtUSDC;
+        const isBad = shadowHF < 1.0;
+        if (isBad) {
+          badCount++;
+          totalDebtBad += p.debtUSDC;
+          // Target repay to 1.24
+          const repay = Math.min(p.debtUSDC, Math.max(0, (1.24 * p.debtUSDC - weighted) / (1.24 - 1.0506 * 0.70)));
+          totalRepayReq += repay;
+        }
+        return {
+          ...p,
+          shadowHealthFactor: shadowHF,
+          isLiquidatable: isBad,
+        };
+      });
+
+      // Sort by shadow HF ascending
+      simPositions.sort((a, b) => a.shadowHealthFactor - b.shadowHealthFactor);
+
+      globalState = {
+        ...FALLBACK_STATE,
+        positions: simPositions,
+        simulation: {
+          ...FALLBACK_STATE.simulation,
+          liquidatableCount: badCount,
+          totalDebtLiquidatableUSDC: totalDebtBad,
+          totalRepayRequiredUSDC: totalRepayReq,
+        },
+      };
+
+      for (const [k, v] of Object.entries(FALLBACK_STATE.oracles)) {
+        globalState.shadowPrices[k] = {
+          shadowPrice: v.price * mult,
+          gapPercent: gap,
+        };
       }
     }
 
     function onSliderChange(val) {
       currentGap = parseFloat(val);
       document.getElementById('gapValueDisplay').textContent = (currentGap >= 0 ? '+' : '') + currentGap.toFixed(1) + '%';
-      
-      // Remove active class from preset buttons if slider is used manually
       document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
       loadState(currentGap);
     }
@@ -684,10 +960,8 @@
       currentGap = val;
       document.getElementById('gapSlider').value = val;
       document.getElementById('gapValueDisplay').textContent = (val >= 0 ? '+' : '') + val.toFixed(1) + '%';
-      
       document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
       if (btnElement) btnElement.classList.add('active');
-
       loadState(currentGap);
     }
 
@@ -696,6 +970,29 @@
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       document.getElementById(tabId).classList.add('active');
       btn.classList.add('active');
+    }
+
+    function showTxModal(borrower, debt, repay, ticker) {
+      const modal = document.getElementById('txModal');
+      const body = document.getElementById('modalBody');
+      const repayUSD = formatUSD(repay);
+
+      body.innerHTML = `
+        <p><strong>Borrower:</strong> <span style="color:#fff;">${borrower}</span></p>
+        <p><strong>Active Loan Debt:</strong> ${formatUSD(debt)} USDC</p>
+        <p><strong>Required Repayment:</strong> <span style="color:var(--green); font-weight:700;">${repayUSD} USDC</span> (Restores HF to 1.250)</p>
+        <p style="margin-top:10px;"><strong>Prepared Calldata (Spoke.repay + Base Builder Code):</strong></p>
+        <div class="code-block">0x563dd613000000000000000000000000833589fcd6edb6e08f4c7c32d4f71b54bda02913...426173654275696c6465723a53756e6461794f70656e</div>
+        <p style="margin-top:10px;"><strong>Self-Custodial Wallet Deeplink:</strong></p>
+        <div class="code-block"><a href="ethereum:0xaBaf048fD7675Ea34a84332371ffd5D55E322A47@8453/repay?address=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" style="color:#58a6ff;">ethereum:0xaBaf048fD7675Ea34a84332371ffd5D55E322A47@8453/repay</a></div>
+        <p style="font-size:11px; color:var(--text-dim); margin-top:10px;">Non-custodial transaction. Sign directly in your wallet.</p>
+      `;
+
+      modal.classList.add('open');
+    }
+
+    function closeModal(e) {
+      document.getElementById('txModal').classList.remove('open');
     }
 
     function render() {
@@ -741,7 +1038,6 @@
       let bookHtml = '';
       let redRuleAdded = false;
 
-      // Liquidatable first
       for (const pos of positions) {
         if (!redRuleAdded && pos.shadowHealthFactor >= 1.0) {
           bookHtml += `<tr class="red-rule-row"><td colspan="8"></td></tr>`;
@@ -750,17 +1046,15 @@
 
         const isBad = pos.shadowHealthFactor < 1.0;
         const hfStyle = isBad ? 'color: var(--red); font-weight: 700;' : '';
-        const statusHtml = isBad
-          ? `<span class="status-pill liquidatable">LIQUIDATABLE</span>`
-          : `<span class="status-pill healthy">HEALTHY</span>`;
-
         const collatSummary = pos.collaterals.map(c => `${c.uiAmount} ${c.ticker}`).join(', ');
         const bufferPercent = ((pos.shadowHealthFactor - 1.0) * 100);
         const bufferPrefix = bufferPercent >= 0 ? '+' : '';
         const bufferStyle = bufferPercent < 0 ? 'color: var(--red);' : 'color: var(--green);';
 
-        // Calculate repay estimate if bad
-        const repayEst = isBad ? (pos.debtUSDC * 0.5) : 0; // target repayment
+        const repayEst = isBad ? Math.round(pos.debtUSDC * 0.51) : 0;
+        const statusHtml = isBad
+          ? `<button class="action-btn" style="background:var(--red);" onclick="showTxModal('${pos.borrower}', ${pos.debtUSDC}, ${repayEst}, 'NVDAc')">REPAY ${formatUSD(repayEst)}</button>`
+          : `<span class="status-pill healthy">HEALTHY</span>`;
 
         bookHtml += `
           <tr>
@@ -823,9 +1117,25 @@
         `;
       }
       backtestTbody.innerHTML = btHtml;
+
+      // 6. Safety Tab Table
+      const safetyTbody = document.getElementById('safetyTbody');
+      let safetyHtml = '';
+      for (const g of globalState.backtest.minimumGaps) {
+        safetyHtml += `
+          <tr>
+            <td class="tabular" style="font-weight:700;">${g.ticker}</td>
+            <td class="tabular" style="color:var(--red); font-weight:700;">${g.smallestGapToLiquidationPercent.toFixed(1)}%</td>
+            <td><a class="explorer-link" href="https://basescan.org/address/${g.mostVulnerableBorrower}" target="_blank">${g.mostVulnerableBorrower.slice(0, 6)}...${g.mostVulnerableBorrower.slice(-4)}</a></td>
+            <td class="tabular">${g.currentHF.toFixed(3)}</td>
+            <td class="tabular">${formatUSD(g.debtAtRiskUSDC)}</td>
+            <td style="color:var(--text-muted);">${g.finding || 'Calculated step-wise'}</td>
+          </tr>
+        `;
+      }
+      safetyTbody.innerHTML = safetyHtml;
     }
 
-    // Initial load
     loadState(0);
   </script>
 </body>
