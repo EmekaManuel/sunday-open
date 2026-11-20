@@ -6,9 +6,12 @@
   "main": "src/cli.ts",
   "scripts": {
     "test": "node --experimental-strip-types tests/math.test.ts",
+    "spoke-test": "node --experimental-strip-types tests/spoke_equality.test.ts",
     "reader": "node --experimental-strip-types src/cli.ts read",
     "recorder": "node --experimental-strip-types src/recorder.ts",
-    "simulate": "node --experimental-strip-types src/cli.ts simulate"
+    "simulate": "node --experimental-strip-types src/cli.ts simulate",
+    "backtest": "node --experimental-strip-types src/cli.ts backtest",
+    "replay": "node --experimental-strip-types src/cli.ts replay"
   },
   "keywords": ["aave-v4", "base", "tokenized-stocks", "liquidation", "shadow-book"],
   "author": "",
