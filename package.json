@@ -1,0 +1,16 @@
+{
+  "name": "sunday-open",
+  "version": "1.0.0",
+  "description": "Sunday Open: Aave V4 Equities Hub Weekend Shadow Book and Liquidation Simulation",
+  "type": "module",
+  "main": "src/cli.ts",
+  "scripts": {
+    "test": "node --experimental-strip-types tests/math.test.ts",
+    "reader": "node --experimental-strip-types src/cli.ts read",
+    "recorder": "node --experimental-strip-types src/recorder.ts",
+    "simulate": "node --experimental-strip-types src/cli.ts simulate"
+  },
+  "keywords": ["aave-v4", "base", "tokenized-stocks", "liquidation", "shadow-book"],
+  "author": "",
+  "license": "MIT"
+}
