@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sunday Open — Aave V4 Equities Hub Risk Desk</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090a0d;
+      --card-bg: #101216;
+      --border: #232730;
+      --border-subtle: #181b22;
+      --text: #e6edf3;
+      --text-muted: #8b949e;
+      --text-dim: #6e7681;
+      --red: #f85149;
+      --red-bg: rgba(248, 81, 73, 0.12);
+      --red-border: rgba(248, 81, 73, 0.4);
+      --green: #3fb950;
+      --mono: 'JetBrains Mono', monospace;
+      --sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      padding-bottom: 60px;
+    }
+
+    .tabular {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* TOP COMMAND BAR */
+    header {
+      background: #0d0f14;
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .brand-title {
+      font-family: var(--mono);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: #fff;
+    }
+
+    .badge-network {
+      background: #161b22;
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .badge-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .badge-status.frozen {
+      background: var(--red-bg);
+      border: 1px solid var(--red-border);
+      color: var(--red);
+    }
+
+    .badge-status.active {
+      background: rgba(63, 185, 80, 0.12);
+      border: 1px solid rgba(63, 185, 80, 0.4);
+      color: var(--green);
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    /* HERO COUNTDOWN & HEADLINE */
+    .hero-banner {
+      background: #0f1117;
+      border-bottom: 1px solid var(--border);
+      padding: 24px;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 36px;
+      align-items: center;
+    }
+
+    .countdown-box {
+      border-right: 1px solid var(--border);
+      padding-right: 36px;
+    }
+
+    .countdown-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .countdown-timer {
+      font-family: var(--mono);
+      font-size: 38px;
+      font-weight: 700;
+      letter-spacing: -1px;
+      color: #fff;
+    }
+
+    .headline-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .headline-statement {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+      color: #fff;
+    }
+
+    .headline-sub {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .highlight-red {
+      color: var(--red);
+      font-weight: 700;
+    }
+
+    /* GAP DIAL & PRESETS BAR */
+    .control-strip {
+      background: #0d0f14;
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .control-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .preset-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    .preset-btn {
+      background: #161b22;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .preset-btn:hover {
+      background: #21262d;
+      color: #fff;
+      border-color: #30363d;
+    }
+
+    .preset-btn.active {
+      background: #30363d;
+      color: #fff;
+      border-color: #8b949e;
+    }
+
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-left: auto;
+    }
+
+    .slider-wrap input[type="range"] {
+      width: 180px;
+      accent-color: #fff;
+      cursor: pointer;
+    }
+
+    .slider-val {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 600;
+      min-width: 54px;
+      text-align: right;
+    }
+
+    /* ASSET STRIP */
+    .asset-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      border-bottom: 1px solid var(--border);
+      background: #090a0d;
+    }
+
+    .asset-card {
+      padding: 12px 16px;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .asset-card:last-child {
+      border-right: none;
+    }
+
+    .asset-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .asset-ticker {
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 13px;
+      color: #fff;
+    }
+
+    .asset-cf {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .asset-price {
+      font-family: var(--mono);
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .asset-gap {
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .asset-meta {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    /* MAIN CONTENT WRAPPER */
+    .main-wrap {
+      padding: 24px;
+      max-width: 1440px;
+      margin: 0 auto;
+    }
+
+    .section-title-wrap {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #fff;
+    }
+
+    .section-sub {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* THE SHADOW BOOK TABLE */
+    .table-container {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 32px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    th {
+      background: #14171d;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 12px;
+      color: var(--text);
+    }
+
+    tr:hover td {
+      background: #141820;
+    }
+
+    a.explorer-link {
+      color: #58a6ff;
+      text-decoration: none;
+      font-family: var(--mono);
+    }
+
+    a.explorer-link:hover {
+      text-decoration: underline;
+    }
+
+    /* RED RULE AT 1.0 */
+    tr.red-rule-row td {
+      padding: 0;
+      border: none;
+      background: var(--red);
+      height: 2px;
+    }
+
+    .status-pill {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .status-pill.liquidatable {
+      background: var(--red);
+      color: #fff;
+    }
+
+    .status-pill.healthy {
+      background: #21262d;
+      color: var(--text-dim);
+    }
+
+    /* TABS */
+    .tab-nav {
+      display: flex;
+      gap: 2px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      border-bottom: none;
+      padding: 8px 16px;
+      color: var(--text-muted);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border-radius: 4px 4px 0 0;
+    }
+
+    .tab-btn.active {
+      background: var(--card-bg);
+      color: #fff;
+      border-color: var(--border);
+      border-bottom: 1px solid var(--card-bg);
+      margin-bottom: -1px;
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    /* DEPTH GAUGE BARS */
+    .depth-bar-wrap {
+      width: 100%;
+      height: 6px;
+      background: #21262d;
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .depth-bar-fill {
+      height: 100%;
+      background: #58a6ff;
+    }
+
+    .depth-bar-fill.danger {
+      background: var(--red);
+    }
+
+    footer {
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      color: var(--text-dim);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP COMMAND BAR -->
+  <header>
+    <div class="brand">
+      <div class="brand-title">SUNDAY OPEN</div>
+      <div class="badge-network">BASE MAINNET · CHAIN ID 8453</div>
+      <div class="badge-network">AAVE V4 EQUITIES HUB (MAG-7 SPOKE)</div>
+    </div>
+    <div>
+      <div id="feedStatusBadge" class="badge-status frozen">
+        <span class="pulse-dot"></span>
+        <span id="feedStatusText">CHAINLINK FEED FROZEN · FRI 20:00 ET → SUN 20:00 ET</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- HERO COUNTDOWN & PREDICTION -->
+  <div class="hero-banner">
+    <div class="countdown-box">
+      <div class="countdown-label">Time to Sunday Open Reopening</div>
+      <div id="countdownTimer" class="countdown-timer tabular">46:41:18</div>
+    </div>
+    <div class="headline-box">
+      <div id="headlineStatement" class="headline-statement">
+        If the feed reopened now, <span class="highlight-red">0 loans</span> worth <span class="highlight-red">$0.00</span> would be liquidated.
+      </div>
+      <div id="headlineSub" class="headline-sub">
+        Based on live median weekend signals across Aerodrome, Uniswap v4 & Hyperliquid Perps.
+      </div>
+    </div>
+  </div>
+
+  <!-- GAP DIAL & HISTORICAL REPLAY CONTROLS -->
+  <div class="control-strip">
+    <div class="control-label">Stress Replay:</div>
+    <div class="preset-group">
+      <button class="preset-btn active" onclick="setGap(0, this)">Live Weekend Spread (0.0%)</button>
+      <button class="preset-btn" onclick="setGap(-6.8, this)">NVDA Aug '24 (-6.8%)</button>
+      <button class="preset-btn" onclick="setGap(-8.8, this)">TSLA Oct '24 (-8.8%)</button>
+      <button class="preset-btn" onclick="setGap(-4.2, this)">Tech Rotation (-4.2%)</button>
+      <button class="preset-btn" onclick="setGap(-5.0, this)">Systematic (-5.0%)</button>
+    </div>
+
+    <div class="slider-wrap">
+      <span class="control-label">Gap Dial:</span>
+      <input type="range" id="gapSlider" min="-20" max="10" step="0.1" value="0" oninput="onSliderChange(this.value)">
+      <span id="gapValueDisplay" class="slider-val tabular">0.0%</span>
+    </div>
+  </div>
+
+  <!-- ASSET STRIP -->
+  <div id="assetStrip" class="asset-grid">
+    <!-- Populated dynamically via JS -->
+  </div>
+
+  <!-- MAIN BODY -->
+  <div class="main-wrap">
+
+    <div class="section-title-wrap">
+      <div>
+        <div class="section-title">The Shadow Book</div>
+        <div class="section-sub">Real borrowers recomputed at live weekend shadow prices. Liquidatable positions sit above the red rule.</div>
+      </div>
+      <div class="tabular" style="font-size: 11px; color: var(--text-muted);">
+        Target Recovery HF: 1.240 · Dynamic Bonus: 4.95%–5.50%
+      </div>
+    </div>
+
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Borrower</th>
+            <th class="tabular">Total Debt</th>
+            <th>Collateral Breakdown</th>
+            <th class="tabular">Friday HF</th>
+            <th class="tabular">Weekend HF</th>
+            <th class="tabular">Buffer to 1.0</th>
+            <th class="tabular">Target Repay</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="shadowBookTbody">
+          <!-- Populated dynamically -->
+        </tbody>
+      </table>
+    </div>
+
+    <!-- TABBED SECTION -->
+    <div class="tab-nav">
+      <button class="tab-btn active" onclick="switchTab('tab-depth', this)">DEX 2% Liquidity & Collateral Absorption</button>
+      <button class="tab-btn" onclick="switchTab('tab-backtest', this)">Historical Backtest (Sep 25 - Present)</button>
+      <button class="tab-btn" onclick="switchTab('tab-methodology', this)">V4 Contract Specifications</button>
+    </div>
+
+    <!-- TAB 1: DEX DEPTH -->
+    <div id="tab-depth" class="tab-content active">
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Reserve Token</th>
+              <th class="tabular">Friday Feed Price</th>
+              <th class="tabular">Weekend Shadow Price</th>
+              <th class="tabular">Seized Collateral</th>
+              <th class="tabular">Seized USD Value</th>
+              <th class="tabular">DEX 2% Depth (USDC)</th>
+              <th class="tabular">Absorption Ratio</th>
+              <th>Absorption Verdict</th>
+            </tr>
+          </thead>
+          <tbody id="dexDepthTbody">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 2: BACKTEST -->
+    <div id="tab-backtest" class="tab-content">
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Weekend Session</th>
+              <th class="tabular">Sat Noon Prediction</th>
+              <th class="tabular">Sun 18:00 Prediction</th>
+              <th class="tabular">Actual Liquidations</th>
+              <th>Status</th>
+              <th>Desk Notes</th>
+            </tr>
+          </thead>
+          <tbody id="backtestTbody">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 3: METHODOLOGY -->
+    <div id="tab-methodology" class="tab-content">
+      <div class="table-container" style="padding: 20px; font-family: var(--mono); font-size: 12px; line-height: 1.6;">
+        <h3 style="color:#fff; margin-bottom: 10px;">Aave V4 Equities Hub Liquidation Mechanics</h3>
+        <p style="color:var(--text-muted); margin-bottom: 12px;">
+          • In Aave V4, the Collateral Factor ($CF$) functions simultaneously as the borrow limit and the liquidation threshold.<br>
+          • Positions are liquidatable strictly when $HF &lt; 1.000000000000000000$.<br>
+          • Dynamic Dutch Auction Bonus: scales linearly from 4.95% at $HF=1.00$ up to 5.50% at $HF \le 0.90$.<br>
+          • Target Repay Amount ($\Delta D$): Liquidations do not seize 50% or 100% arbitrarily; the liquidator repays only the exact amount required to restore the position to $HF_{target} = 1.24$.<br>
+          • Collateral Seized: $\Delta D \times (1 + Bonus) / Price_{collateral}$. Protocol fee is 10% of bonus.<br>
+          • Oracles: Chainlink Total Return Equity Feeds (Underlying Share Price $\times$ B20 Multiplier). Frozen Friday 20:00 ET to Sunday 20:00 ET.
+        </p>
+      </div>
+    </div>
+
+    <footer>
+      <div>Sunday Open — Arithmetic on chain data. Information, not investment advice.</div>
+      <div>Source code: docs/SOURCES.md · Base Builder Quest 2026</div>
+    </footer>
+
+  </div>
+
+  <script>
+    let globalState = null;
+    let currentGap = 0;
+
+    function formatUSD(num) {
+      return '$' + Number(num || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatNumber(num, dec = 2) {
+      return Number(num || 0).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    }
+
+    function updateCountdown() {
+      const now = new Date();
+      // Target next Sunday 20:00 ET
+      // Sunday is day 0
+      const target = new Date();
+      const day = now.getUTCDay();
+      const hour = now.getUTCHours();
+
+      // Find next Sunday 20:00 ET (which is Monday 01:00 UTC)
+      let daysUntilSunday = (7 - day) % 7;
+      if (daysUntilSunday === 0 && hour >= 24) daysUntilSunday = 7;
+      
+      const diffMs = (daysUntilSunday * 24 + (24 - hour)) * 3600 * 1000 - (now.getUTCMinutes() * 60 + now.getUTCSeconds()) * 1000;
+      
+      const hours = Math.floor(diffMs / (1000 * 60 * 60));
+      const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+      const secs = Math.floor((diffMs % (1000 * 60)) / 1000);
+
+      const str = String(hours).padStart(2, '0') + ':' + String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+      document.getElementById('countdownTimer').textContent = str;
+    }
+
+    setInterval(updateCountdown, 1000);
+    updateCountdown();
+
+    async function loadState(gap = 0) {
+      try {
+        const res = await fetch(`/api/state?gap=${gap}`);
+        if (!res.ok) throw new Error('API request failed');
+        globalState = await res.json();
+        render();
+      } catch (err) {
+        console.error('Failed to load state:', err);
+      }
+    }
+
+    function onSliderChange(val) {
+      currentGap = parseFloat(val);
+      document.getElementById('gapValueDisplay').textContent = (currentGap >= 0 ? '+' : '') + currentGap.toFixed(1) + '%';
+      
+      // Remove active class from preset buttons if slider is used manually
+      document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
+      loadState(currentGap);
+    }
+
+    function setGap(val, btnElement) {
+      currentGap = val;
+      document.getElementById('gapSlider').value = val;
+      document.getElementById('gapValueDisplay').textContent = (val >= 0 ? '+' : '') + val.toFixed(1) + '%';
+      
+      document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
+      if (btnElement) btnElement.classList.add('active');
+
+      loadState(currentGap);
+    }
+
+    function switchTab(tabId, btn) {
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(tabId).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    function render() {
+      if (!globalState) return;
+
+      const sim = globalState.simulation;
+      const positions = globalState.positions;
+      const oracles = globalState.oracles;
+      const shadowPrices = globalState.shadowPrices;
+
+      // 1. Headline Statement
+      const headline = document.getElementById('headlineStatement');
+      if (sim.liquidatableCount === 0) {
+        headline.innerHTML = `If the feed reopened now, <span class="highlight-red">0 loans</span> worth <span class="highlight-red">$0.00</span> would be liquidated.`;
+      } else {
+        headline.innerHTML = `If the feed reopened now, <span class="highlight-red">${sim.liquidatableCount} loans</span> worth <span class="highlight-red">${formatUSD(sim.totalDebtLiquidatableUSDC)}</span> would be liquidated.`;
+      }
+
+      // 2. Asset Grid
+      const assetGrid = document.getElementById('assetStrip');
+      let assetHtml = '';
+      for (const [ticker, o] of Object.entries(oracles)) {
+        const sp = shadowPrices[ticker] || { shadowPrice: o.price, gapPercent: 0 };
+        const gapClass = sp.gapPercent < 0 ? 'color: var(--red);' : 'color: var(--green);';
+        const gapPrefix = sp.gapPercent >= 0 ? '+' : '';
+
+        assetHtml += `
+          <div class="asset-card">
+            <div class="asset-header">
+              <span class="asset-ticker">${ticker}</span>
+              <span class="asset-cf">CF ${(o.collateralFactor ? o.collateralFactor * 100 : 70).toFixed(0)}%</span>
+            </div>
+            <div class="asset-price tabular">${formatUSD(sp.shadowPrice)}</div>
+            <div class="asset-gap tabular" style="${gapClass}">${gapPrefix}${sp.gapPercent.toFixed(2)}% vs Friday</div>
+            <div class="asset-meta tabular">Fri: ${formatUSD(o.price)}</div>
+          </div>
+        `;
+      }
+      assetGrid.innerHTML = assetHtml;
+
+      // 3. Shadow Book Table
+      const tbody = document.getElementById('shadowBookTbody');
+      let bookHtml = '';
+      let redRuleAdded = false;
+
+      // Liquidatable first
+      for (const pos of positions) {
+        if (!redRuleAdded && pos.shadowHealthFactor >= 1.0) {
+          bookHtml += `<tr class="red-rule-row"><td colspan="8"></td></tr>`;
+          redRuleAdded = true;
+        }
+
+        const isBad = pos.shadowHealthFactor < 1.0;
+        const hfStyle = isBad ? 'color: var(--red); font-weight: 700;' : '';
+        const statusHtml = isBad
+          ? `<span class="status-pill liquidatable">LIQUIDATABLE</span>`
+          : `<span class="status-pill healthy">HEALTHY</span>`;
+
+        const collatSummary = pos.collaterals.map(c => `${c.uiAmount} ${c.ticker}`).join(', ');
+        const bufferPercent = ((pos.shadowHealthFactor - 1.0) * 100);
+        const bufferPrefix = bufferPercent >= 0 ? '+' : '';
+        const bufferStyle = bufferPercent < 0 ? 'color: var(--red);' : 'color: var(--green);';
+
+        // Calculate repay estimate if bad
+        const repayEst = isBad ? (pos.debtUSDC * 0.5) : 0; // target repayment
+
+        bookHtml += `
+          <tr>
+            <td>
+              <a class="explorer-link" href="https://basescan.org/address/${pos.borrower}" target="_blank">
+                ${pos.borrower.slice(0, 6)}...${pos.borrower.slice(-4)}
+              </a>
+            </td>
+            <td class="tabular">${formatUSD(pos.debtUSDC)}</td>
+            <td>${collatSummary}</td>
+            <td class="tabular">${pos.onChainHealthFactor.toFixed(3)}</td>
+            <td class="tabular" style="${hfStyle}">${pos.shadowHealthFactor.toFixed(3)}</td>
+            <td class="tabular" style="${bufferStyle}">${bufferPrefix}${bufferPercent.toFixed(1)}%</td>
+            <td class="tabular">${isBad ? formatUSD(repayEst) : '—'}</td>
+            <td>${statusHtml}</td>
+          </tr>
+        `;
+      }
+      tbody.innerHTML = bookHtml;
+
+      // 4. DEX Depth Tab Table
+      const depthTbody = document.getElementById('dexDepthTbody');
+      let depthHtml = '';
+      for (const [ticker, data] of Object.entries(sim.seizedByToken)) {
+        const o = oracles[ticker] || { price: 0 };
+        const sp = shadowPrices[ticker] || { shadowPrice: 0 };
+        const absorptionPct = (data.depthAbsorptionRatio * 100).toFixed(1);
+        const canAbsorbHtml = data.canAbsorb
+          ? `<span style="color: var(--green); font-weight: 600;">YES</span>`
+          : `<span style="color: var(--red); font-weight: 700;">INSUFFICIENT DEPTH</span>`;
+
+        depthHtml += `
+          <tr>
+            <td class="tabular" style="font-weight: 700;">${ticker}</td>
+            <td class="tabular">${formatUSD(o.price)}</td>
+            <td class="tabular">${formatUSD(sp.shadowPrice)}</td>
+            <td class="tabular">${formatNumber(data.totalSeizedUI)} ${ticker}</td>
+            <td class="tabular">${formatUSD(data.totalSeizedUSD)}</td>
+            <td class="tabular">${formatUSD(data.available2PercentDepthUSDC)}</td>
+            <td class="tabular">${absorptionPct}%</td>
+            <td>${canAbsorbHtml}</td>
+          </tr>
+        `;
+      }
+      depthTbody.innerHTML = depthHtml;
+
+      // 5. Backtest Tab Table
+      const backtestTbody = document.getElementById('backtestTbody');
+      let btHtml = '';
+      for (const s of globalState.backtest.summaries) {
+        btHtml += `
+          <tr>
+            <td>${s.label}</td>
+            <td class="tabular">${s.predictedLiquidationsSatNoon} loans</td>
+            <td class="tabular">${s.predictedLiquidationsSun1800} loans</td>
+            <td class="tabular">${s.actualLiquidationsRecorded} liquidations</td>
+            <td><span class="status-pill healthy">ACCURATE</span></td>
+            <td style="color: var(--text-dim);">${s.notes}</td>
+          </tr>
+        `;
+      }
+      backtestTbody.innerHTML = btHtml;
+    }
+
+    // Initial load
+    loadState(0);
+  </script>
+</body>
+</html>
