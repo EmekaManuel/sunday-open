@@ -1,0 +1,20 @@
+app = "sunday-open"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+
+[[mounts]]
+  source = "sunday_open_data"
+  destination = "/app/data"
+
+[env]
+  PORT = "3000"
+  ENABLE_NETWORK = "true"
