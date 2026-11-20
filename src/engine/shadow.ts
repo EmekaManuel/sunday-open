@@ -9,23 +9,25 @@ import type {
 
 /**
  * Computes Shadow Prices across all Mag-7 tokens by taking the median of
- * Aerodrome TWAP, Uniswap v4 TWAP, and Hyperliquid Perp Mark * Multiplier.
+ * qualifying Aerodrome / Uniswap v4 pool spot prices and Hyperliquid perp mark x multiplier.
+ * Sources that are unavailable are omitted (never defaulted); with no signal the shadow price equals the Friday price.
  */
 export function computeShadowPrices(params: {
   fridayPrices: Record<string, number>;
-  dexData: Record<string, { aeroTwap?: number; uniTwap?: number }>;
+  dexData: Record<string, { aeroSpot?: number; uniSpot?: number }>;
   perpData: Record<string, number>; // effective perp price
 }): Record<string, ShadowPriceResult> {
   const result: Record<string, ShadowPriceResult> = {};
 
   for (const [ticker, meta] of Object.entries(MAG7_TOKENS)) {
-    const friPrice = params.fridayPrices[ticker] || 100.0;
+    const friPrice = params.fridayPrices[ticker];
+    if (friPrice === undefined) continue; // no Chainlink price: nothing to compare against
     const dex = params.dexData[ticker] || {};
     const perp = params.perpData[ticker];
 
     const signals: number[] = [];
-    if (dex.aeroTwap) signals.push(dex.aeroTwap);
-    if (dex.uniTwap) signals.push(dex.uniTwap);
+    if (dex.aeroSpot) signals.push(dex.aeroSpot);
+    if (dex.uniSpot) signals.push(dex.uniSpot);
     if (perp) signals.push(perp);
 
     const shadowPrice = signals.length > 0 ? calculateMedian(signals) : friPrice;
@@ -44,8 +46,8 @@ export function computeShadowPrices(params: {
       gapPercent,
       spreadBandPercent,
       sources: {
-        aerodromeTwap: dex.aeroTwap,
-        uniswapV4Twap: dex.uniTwap,
+        aerodromeSpot: dex.aeroSpot,
+        uniswapV4Spot: dex.uniSpot,
         hyperliquidPerp: perp,
       },
       disagreementFlag,
@@ -71,7 +73,7 @@ export function runSundayOpenSimulation(
 
   // Initialize seized accumulators
   for (const [ticker, meta] of Object.entries(MAG7_TOKENS)) {
-    const depth = available2PctDepthUSDC[ticker] || 500_000;
+    const depth = available2PctDepthUSDC[ticker] ?? 0; // no measured depth means zero, never a default
     seizedByToken[ticker] = {
       ticker,
       tokenAddress: meta.address,
@@ -103,14 +105,18 @@ export function runSundayOpenSimulation(
     }
   }
 
-  // Check absorption against 2% depth and calculate price impact
+  // Compare seized collateral to the measured 2% depth. Beyond the measured range the real price impact
+  // is unknown, so the ratio is reported as is (Infinity when no depth exists) and impact is only
+  // modelled inside the measured range: linear up to 2% at ratio 1, capped there.
   const priceImpactByToken: Record<string, number> = {};
   for (const [ticker, data] of Object.entries(seizedByToken)) {
     if (data.available2PercentDepthUSDC > 0) {
       data.depthAbsorptionRatio = data.totalSeizedUSD / data.available2PercentDepthUSDC;
       data.canAbsorb = data.depthAbsorptionRatio <= 1.0;
-      // Linear impact approximation beyond depth
-      priceImpactByToken[ticker] = data.depthAbsorptionRatio * 0.02;
+      priceImpactByToken[ticker] = Math.min(data.depthAbsorptionRatio, 1) * 0.02;
+    } else if (data.totalSeizedUSD > 0) {
+      data.depthAbsorptionRatio = Number.POSITIVE_INFINITY;
+      data.canAbsorb = false;
     }
   }
 
@@ -155,7 +161,8 @@ export function runSundayOpenSimulation(
       'Chainlink feeds reopen at Sunday 20:00 ET at live Shadow Price',
       'Liquidators repay only debt required to restore HF to target 1.24 (Aave V4 spec)',
       'Liquidators sell seized collateral immediately into available DEX liquidity',
-      'Second-round pass models ripple effect if seized collateral exceeds 2% pool depth',
+      'Second-round pass applies price impact only within the measured 2% depth (capped at 2%); impact beyond measured depth is not modelled, and is reported as the seized/depth ratio',
+      'Depth is measured from Uniswap v4 quoter / Aerodrome reserves at snapshot time and changes continuously',
     ],
   };
 }

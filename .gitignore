@@ -4,3 +4,5 @@ data/*.db
 data/*.db-journal
 dist/
 .DS_Store
+data/spoke_index.json
+data/dex_pools_v4.json

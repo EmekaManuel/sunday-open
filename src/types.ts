@@ -3,7 +3,9 @@ export interface TokenMetadata {
   ticker: string;
   name: string;
   decimals: number;
-  collateralFactor: number; // e.g. 0.70 for NVDAc
+  priceFeed: `0x${string}`; // Chainlink feed (8 decimals)
+  reserveId: number; // reserve id in the MAG7 Spoke
+  collateralFactor: number; // UNVERIFIED placeholder; read from Spoke config
   maxDrawCap: number; // in USD
 }
 
@@ -21,18 +23,21 @@ export interface DexPoolDepth {
   tokenAddress: `0x${string}`;
   ticker: string;
   dex: 'Aerodrome' | 'Uniswap_v4';
-  poolAddress: `0x${string}`;
-  spotPrice: number;
-  twap30m: number;
-  depth2PercentUSDC: number; // USDC received within 2% price impact
+  poolAddress: string; // pool contract (Aerodrome) or poolId (Uniswap v4)
+  feePips: number | 'dynamic';
+  hooks?: `0x${string}`;
+  spotPrice: number; // USDC per token from the pool's own state (no TWAP exists on-chain for v4)
+  /** USDC received selling the token until execution shortfall vs spot (incl. fees) reaches 2%. Measured, not assumed. */
+  depth2PercentUSDC: number;
+  depthMethod: 'quoter' | 'constant-product';
+  /** True if this pool is used as a price signal: fee < 1% and depth >= MIN_POOL_DEPTH_USD. */
+  qualifies: boolean;
+  disqualifiedReason?: string;
 }
 
-export interface PerpMarkData {
-  ticker: string;
-  markPriceUSD: number; // underlying stock price (e.g. NVDA)
-  multiplier: number; // WAD multiplier e.g. 1.002
-  effectivePriceUSD: number; // markPriceUSD * multiplier
-  updatedAt: number;
+export interface TokenSignalStatus {
+  available: boolean;
+  reason?: string;
 }
 
 export interface ShadowPriceResult {
@@ -43,9 +48,9 @@ export interface ShadowPriceResult {
   gapPercent: number; // (shadowPrice - fridayFrozenPrice) / fridayFrozenPrice * 100
   spreadBandPercent: number;
   sources: {
-    aerodromeTwap?: number;
-    uniswapV4Twap?: number;
-    hyperliquidPerp?: number;
+    aerodromeSpot?: number;
+    uniswapV4Spot?: number;
+    hyperliquidPerp?: number; // mark x Coinbase multiplier
   };
   disagreementFlag: boolean; // true if sources disagree > 1%
 }
@@ -71,6 +76,7 @@ export interface BorrowerPosition {
   shadowHealthFactor: number; // computed at weekend shadow price
   simulatedHealthFactor?: number; // computed at user dial-in gap price
   isLiquidatableAtOpen: boolean; // true if shadowHealthFactor < 1.0
+  spokeHealthFactor?: number; // HF as reported by Spoke.getUserAccountData (ground truth)
 }
 
 export interface LiquidationSimulationResult {

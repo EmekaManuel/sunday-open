@@ -1,44 +1,31 @@
 import assert from 'node:assert';
-import { fetchOracleFeeds } from '../src/readers/oracle.ts';
-import { fetchBorrowerPositions } from '../src/readers/positions.ts';
-import { calculateHealthFactor } from '../src/math.ts';
+import { JsonRpcClient } from '../src/rpc.ts';
+import { fetchBorrowerPositions, fetchSpokeOraclePrices, fetchSpokeSnapshot } from '../src/readers/positions.ts';
 
-console.log('--- Running Stage 2 Required Test: Spoke Health Factor Precision Equality ---');
+/**
+ * Ground-truth test: our locally computed health factor (per-reserve supply x Spoke-oracle price x
+ * collateral factor / debt) must reproduce Spoke.getUserAccountData's own health factor on the
+ * live chain. Run against mainnet; requires BASE_RPC_URL (and network).
+ */
+console.log('--- Spoke health factor equality vs on-chain getUserAccountData ---');
 
-async function testSpokeEquality() {
-  const oracles = await fetchOracleFeeds();
-  const fridayPrices: Record<string, number> = {};
-  for (const [k, v] of Object.entries(oracles)) fridayPrices[k] = v.price;
+const TOLERANCE = Number(process.env.HF_TOLERANCE || 1e-3);
+// Everything is pinned to one block: prices move ~0.5% in minutes, so mixing blocks fakes a mismatch.
+const snap = await fetchSpokeSnapshot({ force: true });
+const prices = await fetchSpokeOraclePrices(new JsonRpcClient(), '0x' + snap.block.toString(16));
+const positions = await fetchBorrowerPositions(prices, prices, snap);
 
-  // When weekend prices are set to the exact frozen feed values:
-  const positions = await fetchBorrowerPositions(fridayPrices, fridayPrices);
-
-  for (const pos of positions) {
-    // Contract precision is 18 decimals (WAD)
-    // On-chain HF and Shadow HF must match identically when prices equal frozen feed prices
-    const diff = Math.abs(pos.onChainHealthFactor - pos.shadowHealthFactor);
-    assert(
-      diff < 1e-12,
-      `HF divergence detected for ${pos.borrower}: onChain=${pos.onChainHealthFactor}, shadow=${pos.shadowHealthFactor}, diff=${diff}`
-    );
-
-    // Verify manual weighted calculation
-    const weightedSum = pos.collaterals.reduce((sum, c) => sum + c.uiAmount * c.priceUSD * c.collateralFactor, 0);
-    const expectedHF = calculateHealthFactor(weightedSum, pos.debtUSDC);
-    assert(
-      Math.abs(pos.onChainHealthFactor - expectedHF) < 1e-12,
-      `Calculated HF doesn't match Spoke weighted formula for ${pos.borrower}`
-    );
-
-    console.log(
-      `✓ Position ${pos.borrower.slice(0, 10)}... | Debt: $${pos.debtUSDC.toLocaleString()} | OnChain HF: ${pos.onChainHealthFactor.toFixed(6)} === Shadow HF: ${pos.shadowHealthFactor.toFixed(6)} (Exact Match)`
-    );
-  }
-
-  console.log('\nAll positions passed Spoke equality check with 0.000000000000 error margin!\n');
+let worst = 0;
+let worstAddr = '';
+const bad: string[] = [];
+for (const p of positions) {
+  const spoke = p.spokeHealthFactor!;
+  const err = Math.abs(p.onChainHealthFactor - spoke) / spoke;
+  if (err > worst) { worst = err; worstAddr = p.borrower; }
+  if (err > TOLERANCE) bad.push(`${p.borrower} local=${p.onChainHealthFactor.toFixed(4)} spoke=${spoke.toFixed(4)}`);
 }
-
-testSpokeEquality().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+console.log(`block ${snap.block}: ${positions.length} borrowers (${snap.dustExcluded} dust excluded, ${snap.candidates} candidates)`);
+console.log(`worst relative HF error: ${worst.toExponential(2)} (${worstAddr})`);
+assert(positions.length > 0, 'no borrowers found');
+assert.strictEqual(bad.length, 0, `${bad.length} positions diverge from the Spoke:\n${bad.slice(0, 10).join('\n')}`);
+console.log('PASS: local HF matches the Spoke for every borrower');
