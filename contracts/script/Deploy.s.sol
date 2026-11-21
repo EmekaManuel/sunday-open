@@ -4,13 +4,17 @@ pragma solidity ^0.8.24;
 import {Script, console} from "forge-std/Script.sol";
 import {WeekendPrice} from "../src/WeekendPrice.sol";
 import {PredictionLedger} from "../src/PredictionLedger.sol";
+import {WeekendGuard} from "../src/WeekendGuard.sol";
 
-/// Deploys WeekendPrice and PredictionLedger. Token and feed addresses are the ones in src/config.ts
+/// Deploys WeekendPrice, PredictionLedger and WeekendGuard (DemoMarket is fork/demo only and is NOT deployed). Token and feed addresses are the ones in src/config.ts
 /// (feeds confirmed as the ones the Spoke oracle reads). Run WITHOUT --broadcast to simulate and see gas.
 /// forge script contracts/script/Deploy.s.sol --rpc-url $RPC            (dry run)
 /// forge script contracts/script/Deploy.s.sol --rpc-url $RPC --broadcast (only after explicit go-ahead)
 contract Deploy is Script {
     uint256 constant STALE_AFTER = 6 hours;
+    uint256 constant GUARD_MAX_WEEKEND_AGE = 30 minutes; // weekend price must be this fresh to count
+    uint256 constant GUARD_PAUSE_GAP_BPS = 500; // pause new borrowing at a 5% gap
+    uint8 constant GUARD_MIN_SOURCES = 2;
     address constant NVDA_FEED = 0x04689a41629776563E6822F76f2e57D148d28513; // ledger reference feed
 
     function run() external {
@@ -36,8 +40,16 @@ contract Deploy is Script {
         vm.startBroadcast();
         WeekendPrice wp = new WeekendPrice(publisher, tokens, feeds, STALE_AFTER);
         PredictionLedger ledger = new PredictionLedger(publisher, NVDA_FEED, STALE_AFTER);
+        WeekendGuard guard = new WeekendGuard(wp, tokens, feeds, STALE_AFTER, GUARD_MAX_WEEKEND_AGE, GUARD_PAUSE_GAP_BPS, GUARD_MIN_SOURCES);
         vm.stopBroadcast();
+
+        // sanity checks on what was just deployed (these also run in the dry run)
+        require(wp.publisher() == publisher, "WeekendPrice publisher");
+        require(ledger.publisher() == publisher, "Ledger publisher");
+        require(address(guard.weekendPrice()) == address(wp), "Guard weekendPrice");
+        require(address(wp.feedOf(tokens[5])) == feeds[5], "NVDAc feed");
         console.log("WeekendPrice   ", address(wp));
         console.log("PredictionLedger", address(ledger));
+        console.log("WeekendGuard   ", address(guard));
     }
 }
