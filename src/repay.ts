@@ -25,7 +25,8 @@ const word = (n: bigint | number): string => BigInt(n).toString(16).padStart(64,
 /**
  * ERC-8021 "Schema 0" attribution suffix: ASCII codes, one length byte, schema id 0x00, then the 16-byte marker.
  * Solidity ignores extra calldata, so the suffix does not change what the Spoke executes.
- * NOTE: encoding follows the ERC-8021 draft as recalled; confirm against Base's builder-code docs before relying on it.
+ * Layout (schema 0): codes (ASCII) | codes length (1 byte, AFTER the codes) | schema id 0x00 | 16-byte marker 0x8021 x8.
+ * Verified against ox's Attribution.toDataSuffix (tests/repay.test.ts) and Base's builder-code docs.
  */
 export function builderCodeSuffix(code: string): string {
   const ascii = Buffer.from(code, 'utf8');

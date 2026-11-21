@@ -75,7 +75,7 @@ function liquidationCall(uint256 collateralReserveId, uint256 debtReserveId, add
 ## Not confirmed
 
 - **Submission cutoff time.** An earlier version of this repository stated Dec 5, 2026 23:59:59 UTC with a source that does not exist. The exact time must be read from the Official Rules.
-- **Builder Code.** No code registered yet. The ERC-8021 suffix encoding in `src/repay.ts` is written from memory and has not been checked against Base's documentation.
+- **Builder Code.** No code registered yet (codes come from the Base Dashboard, Project Settings). Onchain minting of codes is reported paused in Base's docs; attribution by code still works. The ERC-8021 suffix encoding in `src/repay.ts` is now **verified**: it equals the output of `ox`'s `Attribution.toDataSuffix` (the library Base's docs recommend) for several codes, and decodes back with `Attribution.fromData` (`tests/repay.test.ts`). Layout: ASCII code | code length byte (after the code) | schema id `00` | 16-byte marker `0x80218021…`. Contracts ignore the trailing bytes, which `tests/prediction`/Foundry confirm for our ledger.
 - **Collateral factors, caps, max draw.** The Spoke's live values are read on chain by the code; the table of ARFC launch values that used to be here has been removed because it was not what the code uses. The USDC draw cap (21M) and add cap are not read by any code path.
 - **The expansion ARFC tokens** (NFLXc, ORCLc, PLTRc, AMDc, NOWc, MSTRc) are not in the Spoke yet; SPCXc (reserve 8) is.
 - **Dividend multiplier changes.** The backtest uses today's multiplier for historical perp marks; changes in the period are not reconstructed.

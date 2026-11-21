@@ -42,3 +42,14 @@ assert.strictEqual(builderCodeSuffix('sunday'), Buffer.from('sunday').toString('
 console.log('✓ builder code suffix appended after the ABI-encoded call');
 
 console.log('All repay tests passed.');
+
+// The builder-code suffix must equal what the reference implementation (ox, the library Base's docs recommend) produces.
+{
+  const { Attribution } = await import('ox/erc8021');
+  for (const code of ['sundayopen', 'a', 'bc_test-code9']) {
+    assert.strictEqual('0x' + builderCodeSuffix(code), Attribution.toDataSuffix({ codes: [code] }).toLowerCase(), `suffix for ${code}`);
+  }
+  const decoded = Attribution.fromData(('0x1234' + builderCodeSuffix('sundayopen')) as `0x${string}`);
+  assert.deepStrictEqual(decoded && decoded.codes, ['sundayopen']);
+  console.log('✓ builder-code suffix matches ox ERC-8021 encoding and decodes back');
+}
