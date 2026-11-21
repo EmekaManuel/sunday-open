@@ -6,9 +6,9 @@
 
 **The weekend price for Base's tokenized stocks, on chain, with predictions locked before Sunday night.**
 
-[Live site](https://sunday-open.fly.dev) · [How it works](#how-it-works) · [What is real, and what is not](#what-is-real-and-what-is-not) · Contracts: pending mainnet deploy · Built for Base Stocks Maxxing Season, Programmable Stock Markets track
+[Live site](https://sunday-open.fly.dev) · [How it works](#how-it-works) · [What is real, and what is not](#what-is-real-and-what-is-not) · [Contracts on Base](#contract-addresses-base-mainnet) · Built for Base Stocks Maxxing Season, Programmable Stock Markets track
 
-![Base](https://img.shields.io/badge/chain-Base-0052ff) ![Aave V4](https://img.shields.io/badge/reads-Aave%20V4%20MAG7%20Spoke-b6509e) ![Foundry](https://img.shields.io/badge/contract%20tests-32%20passing-brightgreen) ![x402](https://img.shields.io/badge/x402-tested%20on%20Base%20Sepolia-blue)
+![Base](https://img.shields.io/badge/chain-Base-0052ff) ![Aave V4](https://img.shields.io/badge/reads-Aave%20V4%20MAG7%20Spoke-b6509e) ![Foundry](https://img.shields.io/badge/contract%20tests-32%20passing-brightgreen) ![x402](https://img.shields.io/badge/x402-tested%20on%20Base%20mainnet-blue)
 
 </div>
 
@@ -38,12 +38,12 @@ The same shape fits any lender that has to price an asset whose oracle goes dark
 - **Aave V4 on Base:** every borrower in the MAG7 Spoke, read at one pinned block, with the health factor checked against the Spoke's own `getUserAccountData` (worst relative error 1.5e-4).
 - **Chainlink feeds:** read through the oracle the Spoke uses; the freeze was observed on Saturday 2026-11-21 at 01:00 UTC.
 - **Real liquidations:** the Spoke's `LiquidationCall` event (47 so far, decoded from its source signature) is what the forecasts are scored against.
-- **Contracts on Base:** `WeekendPrice`, `PredictionLedger` and `WeekendGuard`, small, non-upgradeable and tested with Foundry; deployed on a Base fork and rehearsed end to end.
+- **Contracts on Base:** `WeekendPrice`, `PredictionLedger` and `WeekendGuard`, small, non-upgradeable and tested with Foundry. **Deployed on Base mainnet on 2026-11-21** (addresses below), and rehearsed end to end on a fork.
 - **Builder Codes (ERC-8021):** the publisher's transactions carry the Builder Code suffix, checked byte for byte against the `ox` reference encoder. A code is not registered yet.
-- **x402:** two pay-per-request endpoints for trading agents, settled in USDC on Base through the x402 facilitator.
+- **x402:** two pay-per-request endpoints for trading agents, settled in USDC on Base through the x402 facilitator. Tested end to end on Base Sepolia and on Base mainnet (see below).
 
 **Honest limits.**
-- The contracts are **not on mainnet yet**. Until they are, nothing is locked on chain and the page says so.
+- The contracts are **deployed, but the publisher has not started posting or committing yet** (it is a dry run until the weekend freeze, and goes live only after a review of its planned transactions). Until the first commit, nothing is locked on chain and the page says so.
 - **No weekend so far has produced reopen liquidations caused by a weekend gap.** In the eight-weekend backtest, two weekends had real liquidations in the six hours after the reopen. One was matched, but that loan was already below 1.0 at Friday's price, so it does not show the gap was predicted. One ($25, four hours after the reopen) was missed. The mechanism is real, the margin is thin and the book is growing.
 - The weekend price is published by Sunday Open. The contract checks sanity (ordered band, forward time, feed actually stale) but cannot verify the signals. That is why the guard only uses it to be more cautious.
 - The simulation assumes liquidators take the loan's largest collateral and sell at once. Real behaviour differs.
@@ -142,7 +142,7 @@ curl -i https://<host>/x402/weekend-price      # 402 with a PAYMENT-REQUIRED hea
 X402_BASE_URL=http://localhost:3100 node --experimental-strip-types scripts/x402_buy.ts   # pays for one request to each, on Base Sepolia
 ```
 
-They are **off unless `X402_PAY_TO` is set**, and the buyer script refuses a mainnet network unless `X402_ALLOW_MAINNET=1`. On Base Sepolia, a buyer paid for one request to each endpoint and both settled on chain; the public test facilitator once rejected a settlement (a nonce clash on back-to-back requests) and the retry worked, so an agent client should retry. Mainnet uses Coinbase's facilitator and has not been run yet. Both endpoints return estimates labelled as such. Information, not advice.
+They are **off unless `X402_PAY_TO` is set** (and off on the hosted app until it is configured), and the buyer script refuses a mainnet network unless `X402_ALLOW_MAINNET=1`. On Base Sepolia, a buyer paid for one request to each endpoint and both settled on chain; the public test facilitator once rejected a settlement (a nonce clash on back-to-back requests) and the retry worked, so an agent client should retry. On Base mainnet (Coinbase's facilitator), one request to each endpoint settled for $0.006 in total: [`0xb6e403b2…`](https://basescan.org/tx/0xb6e403b2f25911ab012bdf2305ba45c346602482aa6b1e6adc743c741c04f4fb) and [`0x9c4f5a33…`](https://basescan.org/tx/0x9c4f5a33e8164ca5df43a506dc219f3026a8c40c0abb56244088b8186bec65dd). Self-payment is refused by the facilitator, so the payer and the payee must be different addresses. Both endpoints return estimates labelled as such. Information, not advice.
 
 ## How it works
 
@@ -223,13 +223,13 @@ seed/                  Saved borrower and pool indexes for a fast first boot
 
 **Not built, or not what it might sound like**
 
-- **The contracts are not deployed on mainnet.** The deploy is rehearsed and costed (about 2.15M gas, cents), and waits for funding and a go-ahead.
-- **No locked prediction exists yet.** The Thanksgiving weekend (Nov 28 to 30) is planned as the first.
+- **No locked prediction exists yet.** The contracts are on mainnet (deployed for about $0.02 of gas), but the publisher has not committed anything. The Thanksgiving weekend (Nov 28 to 30) is planned as the first.
+- **The contract source is not yet verified on Basescan** (needs an Etherscan API key); the code is in this repository and the bytecode comes from `forge build` at the deployed commit.
 - **The backtest is retroactive**, uses single-block spot prices instead of 30-minute averages, and uses today's token multiplier for historical perp marks.
 - **The Fly app is a live read.** The weekend tape on it only has history from its first boot.
 - **The demo market is a fork demo.** It is not audited and is not for real funds.
 - **A Morpho Blue market can't use the guard as it stands**, and the keeper that would pause borrowing through vault caps is not built ([docs/MORPHO.md](docs/MORPHO.md)).
-- **x402 on Base mainnet has not been run**, and is off on the hosted app.
+- **x402 is off on the hosted app** until it is configured there; it has been run on Base mainnet from a local server (see above).
 - **Holiday behaviour** (Thanksgiving, Nov 26) has not been observed yet.
 
 ## Tests and verification
@@ -248,7 +248,15 @@ Anvil cannot run Base's B20 token precompile, so the fork tests stub the stock t
 
 ## Contract addresses (Base mainnet)
 
-Not deployed yet. This section will list `WeekendPrice`, `PredictionLedger` and `WeekendGuard` with their transaction hashes after the deploy, and how to verify a prediction:
+Deployed on 2026-11-21 from the publisher address `0x77b38588679a4bfA6DBC26bC81bD7ffD522A1516` (a hot key that only signs `post`, `commit` and `reveal`):
+
+| Contract | Address | Deploy transaction |
+|---|---|---|
+| `WeekendPrice` | [`0x067e…3Fc9`](https://basescan.org/address/0x067e14720F9d702ad79c12EA93481390C5783Fc9) | [`0x32e62319…`](https://basescan.org/tx/0x32e623197de0bb9469b46a4f5b937069306b7a42034adc8fd406f9998b58e519) |
+| `PredictionLedger` | [`0x6347…41f7`](https://basescan.org/address/0x6347416590C2F1634e2F60616911514fA1f541f7) | [`0x047e6dff…`](https://basescan.org/tx/0x047e6dff5269f69af3d874409ab65fd555563f9fe5622d072655b9a51fd8f111) |
+| `WeekendGuard` | [`0x4783…BF83`](https://basescan.org/address/0x47836d9C5650c130b578F1b731E34640069dBF83) | [`0x87d4c933…`](https://basescan.org/tx/0x87d4c933e6412a1d80e5bd9524b03bc74ae97d2a9bedb58ea2693e46aa1a6bc4) |
+
+Settings: staleness 6 hours on `WeekendPrice` and `PredictionLedger` (the ledger's reference feed is the NVDAc feed); the guard needs a weekend price under 30 minutes old with at least 2 sources and pauses borrowing at a 5% gap. I read the constructor values back from the chain after deploying (publisher, staleness, reference feed, guard wiring). `DemoMarket` is not deployed. How to verify a prediction:
 
 1. Find `Committed(weekendId, index, hash, committedAt)` on `PredictionLedger`, emitted before the feed restarted.
 2. After the restart, find `Revealed(weekendId, index, hash, json)`.
@@ -260,7 +268,8 @@ One container serves the page, the API, the recorder and the publisher ([`Docker
 
 ## What's next
 
-- **Mainnet deploy** of the three contracts, then a locked prediction on the Thanksgiving weekend, revealed and scored whatever it shows.
+- **A locked prediction on the Thanksgiving weekend,** revealed and scored whatever it shows. The publisher goes live before the Nov 28 freeze.
+- **Verified source on Basescan.**
 - **The weekend before the weekend:** log what the feed does on Thursday Nov 26 (holiday) and Friday Nov 27 (early close).
 - **A guard-aware allocator** for Morpho vaults, and the borrow-side oracle hook described in [docs/MORPHO.md](docs/MORPHO.md).
 - **The expansion tokens** proposed in the Nov 19 Aave ARFC: the gap at which their proposed collateral factors would leave bad debt.

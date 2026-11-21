@@ -34,7 +34,7 @@ Off chain: the shadow book of every real borrower, the reopening simulation, and
 
 ## What is real and what is not
 
-Live: reads of Base mainnet, the recorder, the page. On a fork: the full publisher rehearsal, the liquidation check, the demo market. Retroactive: the backtest. Hypothetical: the slider. **[TO FILL after deployment: which contracts are on mainnet.]** The publisher is Sunday Open; the contract cannot verify the signals behind the price, which is why the guard only uses it to be more cautious.
+Live: reads of Base mainnet, the recorder, the page. On a fork: the full publisher rehearsal, the liquidation check, the demo market. Retroactive: the backtest. Hypothetical: the slider. **On Base mainnet since 2026-11-21: `WeekendPrice` 0x067e14720F9d702ad79c12EA93481390C5783Fc9, `PredictionLedger` 0x6347416590C2F1634e2F60616911514fA1f541f7, `WeekendGuard` 0x47836d9C5650c130b578F1b731E34640069dBF83 (deploy transactions in the README).** The publisher has not started posting or committing yet. The publisher is Sunday Open; the contract cannot verify the signals behind the price, which is why the guard only uses it to be more cautious.
 
 ## What's next
 

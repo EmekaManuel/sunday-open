@@ -68,9 +68,17 @@ function liquidationCall(uint256 collateralReserveId, uint256 debtReserveId, add
 - **Hyperliquid:** `POST https://api.hyperliquid.xyz/info`; equity perps are on the builder dex `xyz` (names like `xyz:NVDA`): `metaAndAssetCtxs` with `dex: "xyz"` for marks, `candleSnapshot` (1h) for history back to 2026-09-22. Effective perp price = mark × token multiplier.
 - **Uniswap v4:** pools found from `Initialize` events filtered to USDC/stock pairs (USDC is `currency0`); depth from `quoteExactInputSingle` over a $250–$250,000 sell ladder; Aerodrome v2 depth from constant-product reserves.
 
-## Our contracts (not yet deployed on mainnet)
+## Our contracts (Base mainnet, deployed 2026-11-21)
 
-`WeekendPrice`, `PredictionLedger`, `WeekendGuard`, `DemoMarket` (fork only). Addresses will be listed here after deployment, with the transaction hashes.
+| Contract | Address | Deploy tx |
+|---|---|---|
+| `WeekendPrice` | `0x067e14720F9d702ad79c12EA93481390C5783Fc9` | `0x32e623197de0bb9469b46a4f5b937069306b7a42034adc8fd406f9998b58e519` |
+| `PredictionLedger` | `0x6347416590C2F1634e2F60616911514fA1f541f7` | `0x047e6dff5269f69af3d874409ab65fd555563f9fe5622d072655b9a51fd8f111` |
+| `WeekendGuard` | `0x47836d9C5650c130b578F1b731E34640069dBF83` | `0x87d4c933e6412a1d80e5bd9524b03bc74ae97d2a9bedb58ea2693e46aa1a6bc4` |
+
+Deployer and publisher: `0x77b38588679a4bfA6DBC26bC81bD7ffD522A1516`. Confirmed on chain after deploy: both contracts' `publisher()` equals that address, `staleAfter` is 21600, the ledger's reference feed is the NVDAc feed, the guard's `weekendPrice` is the `WeekendPrice` address and `pauseGapBps` is 500. `DemoMarket` is fork-only and not deployed. Not yet verified on Basescan.
+
+x402 settlement transactions on Base mainnet (one request to each paid endpoint, Coinbase facilitator): `0xb6e403b2f25911ab012bdf2305ba45c346602482aa6b1e6adc743c741c04f4fb` and `0x9c4f5a33e8164ca5df43a506dc219f3026a8c40c0abb56244088b8186bec65dd`. The facilitator rejects a payment where payer and payee are the same address.
 
 ## Not confirmed
 

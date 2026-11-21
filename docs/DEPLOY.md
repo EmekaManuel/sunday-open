@@ -42,7 +42,7 @@ The publisher key is a hot key that only signs `post`, `commit` and `reveal`; it
 
 The local recorder stops when the laptop sleeps. Once Fly is recording, stop it (`kill $(cat data/recorder.pid)`). To keep the history from this laptop, copy `data/sunday_open_v2.db` to the volume with `fly ssh sftp shell` before the first deploy is live (optional; the TWAP only needs 30 minutes of history).
 
-## Mainnet contract deploy (needs the owner's go-ahead and a funded publisher address)
+## Mainnet contract deploy (DONE 2026-11-21; kept as the record of what was run)
 
 Dry run done on a funded fork of Base mainnet (same bytecode, same constructor arguments): all three contracts deploy and the script's own checks pass.
 
