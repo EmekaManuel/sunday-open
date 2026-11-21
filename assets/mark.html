@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>*{margin:0;padding:0}html,body{width:512px;height:512px;background:#0b0d10;overflow:hidden}</style></head><body>
+<svg id="s" width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg"></svg>
+<script>
+const NS='http://www.w3.org/2000/svg',s=document.getElementById('s');
+const mk=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);s.append(e)};
+mk('rect',{x:0,y:0,width:512,height:512,rx:96,fill:'#0b0d10'});
+mk('rect',{x:56,y:56,width:176,height:400,fill:'#f85149','fill-opacity':.12});
+// dots: three below the line (red), a swarm above (ink)
+const red=[[122,176,22],[158,262,28],[106,344,20]];
+const ink=[[300,150,26],[360,214,20],[318,282,32],[392,330,22],[296,372,18],[420,172,16],[356,408,26],[430,262,14]];
+for(const [x,y,r] of red)mk('circle',{cx:x,cy:y,r,fill:'#f85149'});
+for(const [x,y,r] of ink)mk('circle',{cx:x,cy:y,r,fill:'#e6edf3','fill-opacity':.78});
+mk('rect',{x:240,y:56,width:10,height:400,rx:5,fill:'#f85149'});
+</script></body></html>

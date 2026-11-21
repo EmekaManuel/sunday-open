@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1280px;height:640px;background:#0b0d10;color:#e6edf3;overflow:hidden}
+.wrap{position:relative;width:1280px;height:640px;padding:56px 72px}
+.kick{font:500 17px 'IBM Plex Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#8b949e;display:flex;gap:14px;align-items:center}
+.kick .frozen{color:#f85149;border:1px solid rgba(248,81,73,.45);background:rgba(248,81,73,.12);padding:4px 12px;border-radius:3px;letter-spacing:.08em;font-size:14px}
+h1{font:700 168px/0.92 'Barlow Condensed',sans-serif;margin-top:24px;text-transform:uppercase}
+.tag{font:500 34px/1.25 'Barlow Condensed',sans-serif;color:#c9d1d9;margin-top:20px;max-width:760px}
+.tag b{color:#e6edf3;font-weight:600}
+svg#s{overflow:visible;position:absolute;left:72px;right:72px;top:394px;width:1136px;height:100px}
+.axis{position:absolute;height:18px;left:72px;width:1136px;top:500px;display:flex;font:13px 'IBM Plex Mono',monospace;color:#6e7681}
+.axis span{position:absolute;white-space:nowrap;transform:translateX(-50%)}.axis span:first-child{transform:none}.axis .r{color:#f85149;transform:translateX(8px)}
+.railwrap{position:absolute;left:72px;right:72px;bottom:44px;height:46px}
+.railwrap .labels{position:absolute;left:0;right:0;top:20px;display:flex;justify-content:space-between;font:13px 'IBM Plex Mono',monospace;color:#6e7681;letter-spacing:.04em}
+.track{position:absolute;left:0;right:0;top:6px;height:6px;border-radius:3px;background:#232730}
+.fill{position:absolute;left:0;top:6px;height:6px;border-radius:3px;background:#8b949e}
+.now{position:absolute;top:-2px;width:3px;height:22px;background:#d29922}
+.lock{position:absolute;top:2px;width:14px;height:14px;margin-left:-7px;border-radius:50%;border:3px solid #d29922;background:#0b0d10}
+.url{position:absolute;right:72px;top:62px;font:500 17px 'IBM Plex Mono',monospace;color:#6e7681}
+</style></head><body><div class="wrap">
+<div class="kick"><span>Aave V4 · Base</span><span class="frozen">Feed frozen · Fri 20:00 → Sun 20:00 ET</span></div>
+<div class="url">sunday-open.fly.dev</div>
+<h1>Sunday Open</h1>
+<div class="tag"><b>The weekend price for Base's tokenized stocks,</b> on chain, with predictions locked before Sunday night.</div>
+<svg id="s" viewBox="0 0 1136 100"></svg>
+<div class="axis" id="axis"></div>
+<div class="railwrap" id="rail"><div class="labels"><span>FRI 20:00 ET · FEED FREEZES</span><span>SAT 12:00 LOCK</span><span>SUN 18:00 LOCK</span><span>SUN 20:00 ET · FEED REOPENS</span></div></div>
+</div>
+<script src="_art.js"></script><script>
+const X=swarm(document.getElementById('s'),{W:1136,H:100,n:210,seed:5,cy:50,maxOff:44,rMin:2.4,rMax:7.5,below:10});
+axis(document.getElementById('axis'),X);const r=document.getElementById('rail');const lab=r.innerHTML;rail(r,{now:.19,locks:[.5,.958]});r.insertAdjacentHTML('beforeend',lab);
+</script></body></html>
