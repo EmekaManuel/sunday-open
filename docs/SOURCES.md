@@ -76,7 +76,7 @@ function liquidationCall(uint256 collateralReserveId, uint256 debtReserveId, add
 | `PredictionLedger` | `0x6347416590C2F1634e2F60616911514fA1f541f7` | `0x047e6dff5269f69af3d874409ab65fd555563f9fe5622d072655b9a51fd8f111` |
 | `WeekendGuard` | `0x47836d9C5650c130b578F1b731E34640069dBF83` | `0x87d4c933e6412a1d80e5bd9524b03bc74ae97d2a9bedb58ea2693e46aa1a6bc4` |
 
-Deployer and publisher: `0x77b38588679a4bfA6DBC26bC81bD7ffD522A1516`. Confirmed on chain after deploy: both contracts' `publisher()` equals that address, `staleAfter` is 21600, the ledger's reference feed is the NVDAc feed, the guard's `weekendPrice` is the `WeekendPrice` address and `pauseGapBps` is 500. `DemoMarket` is fork-only and not deployed. Not yet verified on Basescan.
+Deployer and publisher: `0x77b38588679a4bfA6DBC26bC81bD7ffD522A1516`. Confirmed on chain after deploy: both contracts' `publisher()` equals that address, `staleAfter` is 21600, the ledger's reference feed is the NVDAc feed, the guard's `weekendPrice` is the `WeekendPrice` address and `pauseGapBps` is 500. `DemoMarket` is fork-only and not deployed. Verified on Sourcify with an exact match for all three (jobs `a8425e2e-…`, `8835f9b7-…`, `7b1c9727-…`); Etherscan's free API does not cover Base, so Basescan shows no source. The publisher went live on 2026-11-21 10:37 UTC; its first post is `0x714245be3893679ddc5132b2e30dafc9317785889a161ac1d1d531a1929db978` (8 tokens, 796,250 gas).
 
 x402 settlement transactions on Base mainnet (one request to each paid endpoint, Coinbase facilitator): `0xb6e403b2f25911ab012bdf2305ba45c346602482aa6b1e6adc743c741c04f4fb` and `0x9c4f5a33e8164ca5df43a506dc219f3026a8c40c0abb56244088b8186bec65dd`. The facilitator rejects a payment where payer and payee are the same address.
 

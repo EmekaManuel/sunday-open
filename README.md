@@ -43,7 +43,7 @@ The same shape fits any lender that has to price an asset whose oracle goes dark
 - **x402:** two pay-per-request endpoints for trading agents, settled in USDC on Base through the x402 facilitator. Tested end to end on Base Sepolia and on Base mainnet (see below).
 
 **Honest limits.**
-- The contracts are **deployed, but the publisher has not started posting or committing yet** (it is a dry run until the weekend freeze, and goes live only after a review of its planned transactions). Until the first commit, nothing is locked on chain and the page says so.
+- The contracts are deployed and **the publisher went live on 2026-11-21 at 10:37 UTC**: it posts the weekend price every five minutes while the feeds are frozen (first post: [`0x714245be3…`](https://basescan.org/tx/0x714245be3893679ddc5132b2e30dafc9317785889a161ac1d1d531a1929db978)), and commits a forecast at Saturday 12:00 ET and Sunday 18:00 ET. This weekend (Nov 21 to 23) is the first real run, so treat it as a rehearsal on mainnet; until the first commit lands, nothing is locked on chain and the page says so. NVDAc has one live source, so its on-chain price is low-confidence and the guard ignores it.
 - **No weekend so far has produced reopen liquidations caused by a weekend gap.** In the eight-weekend backtest, two weekends had real liquidations in the six hours after the reopen. One was matched, but that loan was already below 1.0 at Friday's price, so it does not show the gap was predicted. One ($25, four hours after the reopen) was missed. The mechanism is real, the margin is thin and the book is growing.
 - The weekend price is published by Sunday Open. The contract checks sanity (ordered band, forward time, feed actually stale) but cannot verify the signals. That is why the guard only uses it to be more cautious.
 - The simulation assumes liquidators take the loan's largest collateral and sell at once. Real behaviour differs.
@@ -223,8 +223,8 @@ seed/                  Saved borrower and pool indexes for a fast first boot
 
 **Not built, or not what it might sound like**
 
-- **No locked prediction exists yet.** The contracts are on mainnet (deployed for about $0.02 of gas), but the publisher has not committed anything. The Thanksgiving weekend (Nov 28 to 30) is planned as the first.
-- **The contract source is not yet verified on Basescan** (needs an Etherscan API key); the code is in this repository and the bytecode comes from `forge build` at the deployed commit.
+- **No locked prediction exists yet** until the first commit at Saturday 12:00 ET (Nov 21). This weekend is a live rehearsal; the Thanksgiving weekend (Nov 28 to 30) is the one planned for the writeup.
+- **The contract source is verified on [Sourcify](https://sourcify.dev) (exact match for all three), not on Basescan:** Etherscan's free API tier does not cover Base. The code is in this repository.
 - **The backtest is retroactive**, uses single-block spot prices instead of 30-minute averages, and uses today's token multiplier for historical perp marks.
 - **The Fly app is a live read.** The weekend tape on it only has history from its first boot.
 - **The demo market is a fork demo.** It is not audited and is not for real funds.
@@ -268,8 +268,8 @@ One container serves the page, the API, the recorder and the publisher ([`Docker
 
 ## What's next
 
-- **A locked prediction on the Thanksgiving weekend,** revealed and scored whatever it shows. The publisher goes live before the Nov 28 freeze.
-- **Verified source on Basescan.**
+- **Locked predictions on this weekend and on Thanksgiving weekend,** revealed and scored whatever they show.
+- **Verified source on Basescan,** if a plan that covers Base is available.
 - **The weekend before the weekend:** log what the feed does on Thursday Nov 26 (holiday) and Friday Nov 27 (early close).
 - **A guard-aware allocator** for Morpho vaults, and the borrow-side oracle hook described in [docs/MORPHO.md](docs/MORPHO.md).
 - **The expansion tokens** proposed in the Nov 19 Aave ARFC: the gap at which their proposed collateral factors would leave bad debt.
