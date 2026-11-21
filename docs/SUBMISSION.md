@@ -2,7 +2,7 @@
 
 **Track:** Programmable Stock Markets · **Chain:** Base · **Status:** draft; sections marked **[TO FILL]** need results that do not exist yet (mainnet deployment, the Thanksgiving weekend). Nothing in this file is filled in advance.
 
-**Submission cutoff:** not confirmed. Read the exact time from the Official Rules before Dec 4 and put it here: **[TO CONFIRM]**.
+**Submission cutoff:** the application form says "Ends December 5, 2026, 11:59pm EST" (= Dec 6, 04:59 UTC, 05:59 WAT). Confirm against the Official Rules; submit by Dec 4 regardless.
 **Builder Code:** **[TO FILL after registering]**
 **Repository / live URL:** **[TO FILL]**
 
