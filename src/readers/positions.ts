@@ -1,4 +1,4 @@
-import { CONTRACT_ADDRESSES, MAG7_TOKENS, USDC_RESERVE_ID } from '../config.ts';
+import { API_ENDPOINTS, CONTRACT_ADDRESSES, MAG7_TOKENS, USDC_RESERVE_ID } from '../config.ts';
 import { JsonRpcClient } from '../rpc.ts';
 import { loadSpokeIndex, updateSpokeIndex } from './spokeIndex.ts';
 import type { BorrowerCollateral, BorrowerPosition } from '../types.ts';
@@ -89,7 +89,7 @@ export async function fetchSpokeOraclePrices(
 export async function fetchSpokeSnapshot(opts: { refreshIndex?: boolean; force?: boolean } = {}): Promise<SpokeSnapshot> {
   if (!opts.force && cache && Date.now() - cache.fetchedAt < SNAPSHOT_TTL_MS) return cache;
 
-  const rpc = new JsonRpcClient();
+  const rpc = new JsonRpcClient(API_ENDPOINTS.BASE_BULK_RPC, [API_ENDPOINTS.BASE_RPC]);
   let idx = loadSpokeIndex();
   let indexWarning: string | null = null;
   if (opts.refreshIndex !== false) {

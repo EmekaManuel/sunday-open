@@ -45,7 +45,7 @@
 
     .controls { margin: 14px 24px 0; padding: 12px 16px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
     .controls label { font: 11px var(--mono); text-transform: uppercase; color: var(--muted); letter-spacing: .4px; }
-    .controls select, .controls button { background: #161b22; border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; font: 12px var(--mono); }
+    .controls select, .controls button { background: #161b22; color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; font: 12px var(--mono); }
     .controls input[type=range] { width: 240px; max-width: 100%; accent-color: #8b949e; }
     .gapval { font: 700 16px var(--mono); min-width: 64px; }
     .presets { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -161,7 +161,7 @@
     </section>
 
     <section>
-      <h2><span>The book</span><span id="bookHint" class="hint"></span></h2>
+      <h2><span>The book</span><span class="hint"><span id="sortBtns"></span> <span id="bookHint"></span></span></h2>
       <div class="table-wrap"><table>
         <thead><tr>
           <th>Borrower</th><th class="r">Debt (USDC)</th><th>Collateral</th>
@@ -219,6 +219,7 @@ let lastFetchOk = null;    // time of last good fetch
 let fetchError = null;
 let scenario = null;       // {gap, ticker} or null for live
 let showAll = false;
+let sortBy = 'hf';          // 'hf' (lowest weekend HF first) or 'debt' (largest debt first)
 let reqSeq = 0;
 
 // ---------- helpers ----------
@@ -364,22 +365,27 @@ function collText(p) {
 }
 function renderBook() {
   const body = $('bookBody'); body.textContent = '';
-  const all = state.positions;
+  const all = sortBy === 'debt' ? [...state.positions].sort((a, b) => b.debtUSDC - a.debtUSDC) : state.positions;
   const LIMIT = 40;
   const rows = showAll ? all : all.slice(0, LIMIT);
   let rule = false;
-  const anyBelow = all.length && num(all[0].shadowHealthFactor) < 1;
+  const anyBelow = sortBy === 'hf' && all.length && num(all[0].shadowHealthFactor) < 1;
   for (const p of rows) {
     const wk = num(p.shadowHealthFactor);
-    if (!rule && wk >= 1) { if (anyBelow) body.append(el('tr', { class: 'rule' }, el('td', { colspan: 6 }))); rule = true; }
-    const fall = Number.isFinite(wk) && wk >= 1 ? pct(-(1 - 1 / wk) * 100, 1, false) : 'below 1.0';
+    if (!rule && wk >= 1 && sortBy === 'hf') { if (anyBelow) body.append(el('tr', { class: 'rule' }, el('td', { colspan: 6 }))); rule = true; }
+    const fallPct = (1 - 1 / wk) * 100;
+    const fall = Number.isFinite(wk) && wk >= 1 ? (fallPct < 0.05 ? '<0.1%' : '-' + fallPct.toFixed(1) + '%') : 'below 1.0';
     body.append(el('tr', { class: 'click', onclick: () => openRepay(p) },
       td(link(p.borrower), 'mono'), td(usd0(p.debtUSDC), 'r mono'), td(collText(p), 'dim'),
       hfCell(p.onChainHealthFactor), hfCell(p.shadowHealthFactor), td(fall, 'r mono' + (wk < 1 ? ' bad' : ''))));
   }
   if (!rows.length) body.append(el('tr', {}, el('td', { colspan: 6, class: 'dim', text: 'No open borrow positions found.' })));
   const st = state.positionStats;
-  $('bookHint').textContent = `lowest weekend HF first · loans under $10 of debt hidden · "fall to reach 1.0" is an equal fall in all of a loan's collateral · click a row to prepare a repay`;
+  const sb = $('sortBtns'); sb.textContent = '';
+  for (const [k, label] of [['hf', 'Lowest HF first'], ['debt', 'Largest debt first']]) {
+    sb.append(el('button', { type: 'button', class: 'tab' + (sortBy === k ? ' active' : ''), text: label, onclick: () => { sortBy = k; showAll = false; renderBook(); } }));
+  }
+  $('bookHint').textContent = `loans under $10 of debt hidden · "fall to reach 1.0" is an equal fall in all of a loan's collateral · click a row to prepare a repay`;
   const more = $('bookMore'); more.textContent = '';
   if (all.length > LIMIT) more.append(el('button', { type: 'button', onclick: () => { showAll = !showAll; renderBook(); }, text: showAll ? 'Show fewer' : `Show all ${all.length}` }));
 }

@@ -119,4 +119,6 @@ export const API_ENDPOINTS = {
   BASE_RPC: process.env.BASE_RPC_URL || 'https://mainnet.base.org',
   // eth_getLogs over wide ranges: the free Alchemy tier caps at 10 blocks, publicnode allows 10k.
   BASE_LOGS_RPC: process.env.BASE_LOGS_RPC_URL || 'https://base-rpc.publicnode.com',
+  /** Heavy bulk reads (positions, DEX quotes) prefer this endpoint and fail over to BASE_RPC. */
+  BASE_BULK_RPC: process.env.BASE_BULK_RPC_URL || process.env.BASE_LOGS_RPC_URL || 'https://base-rpc.publicnode.com',
 };

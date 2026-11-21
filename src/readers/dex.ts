@@ -1,4 +1,4 @@
-import { CONTRACT_ADDRESSES, MAG7_TOKENS } from '../config.ts';
+import { API_ENDPOINTS, CONTRACT_ADDRESSES, MAG7_TOKENS } from '../config.ts';
 import { JsonRpcClient } from '../rpc.ts';
 import { updateV4PoolRegistry, type V4Pool } from './dexPools.ts';
 import type { DexPoolDepth } from '../types.ts';
@@ -183,7 +183,7 @@ async function readAerodromeV2(rpc: InstanceType<typeof JsonRpcClient>): Promise
  * Pools that fail the quality rules are included but flagged `qualifies: false` with the reason.
  */
 export async function fetchDexPools(opts: { refreshRegistry?: boolean } = {}): Promise<Record<string, DexPoolDepth[]>> {
-  const rpc = new JsonRpcClient();
+  const rpc = new JsonRpcClient(API_ENDPOINTS.BASE_BULK_RPC, [API_ENDPOINTS.BASE_RPC]);
   const registry = opts.refreshRegistry === false ? [] : await updateV4PoolRegistry();
   const pools = registry.length ? registry : (await import('./dexPools.ts')).loadRegistryPools();
   const [v4, aero] = await Promise.all([readUniswapV4(rpc, pools), readAerodromeV2(rpc)]);

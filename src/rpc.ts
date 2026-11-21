@@ -6,40 +6,57 @@ export interface RpcCallParams {
 }
 
 export class JsonRpcClient {
-  private rpcUrl: string;
+  private urls: string[];
+  private idx = 0;
 
-  constructor(rpcUrl: string = API_ENDPOINTS.BASE_RPC) {
-    this.rpcUrl = rpcUrl;
+  /** The first URL is preferred; the others are used (in order) when it keeps failing. */
+  constructor(rpcUrl: string | string[] = API_ENDPOINTS.BASE_RPC, fallbacks: string[] = [API_ENDPOINTS.BASE_BULK_RPC]) {
+    this.urls = [...(Array.isArray(rpcUrl) ? rpcUrl : [rpcUrl]), ...fallbacks].filter((u, i, a) => u && a.indexOf(u) === i);
+    if (!this.urls.length) throw new Error('JsonRpcClient needs at least one RPC URL');
+  }
+
+  private get rpcUrl(): string {
+    return this.urls[this.idx % this.urls.length];
+  }
+
+  /** Move to the next endpoint after the current one exhausted its retries. Returns false if there is none. */
+  private rotate(failedUrl: string): boolean {
+    if (this.urls.length < 2) return false;
+    if (this.rpcUrl === failedUrl) this.idx++; // another caller may already have rotated
+    return true;
   }
 
   public async call(method: string, params: any[]): Promise<any> {
-    let res: Response | undefined;
-    // free-tier RPCs throttle in bursts: retry 429/5xx with backoff before giving up
-    for (let attempt = 0; attempt < 8; attempt++) {
-      try {
-        res = await fetch(this.rpcUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method, params }),
-          signal: AbortSignal.timeout(30_000),
-        });
-        if (res.ok || (res.status !== 429 && res.status < 500)) break;
-      } catch (e) {
-        res = undefined; // network error or timeout: retry
-        if (attempt === 7) throw e;
+    let lastErr: unknown;
+    for (let round = 0; round < this.urls.length; round++) {
+      const url = this.rpcUrl;
+      let res: Response | undefined;
+      // free-tier RPCs throttle in bursts: retry 429/5xx/network errors with backoff before failing over
+      for (let attempt = 0; attempt < 5; attempt++) {
+        try {
+          res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method, params }),
+            signal: AbortSignal.timeout(30_000),
+          });
+          if (res.ok || (res.status !== 429 && res.status < 500)) break;
+          lastErr = new Error(`RPC HTTP error: ${res.status} ${res.statusText}`);
+        } catch (e) {
+          res = undefined;
+          lastErr = e;
+        }
+        await new Promise((r) => setTimeout(r, Math.min(8_000, 400 * 2 ** attempt)));
       }
-      await new Promise((r) => setTimeout(r, Math.min(15_000, 400 * 2 ** attempt)));
+      if (res && res.ok) {
+        const json = (await res.json()) as { error?: { message: string; code: number }; result?: any };
+        if (json.error) throw new Error(`RPC Error (${json.error.code}): ${json.error.message}`);
+        return json.result;
+      }
+      if (res && res.status !== 429 && res.status < 500) throw new Error(`RPC HTTP error: ${res.status} ${res.statusText}`);
+      if (!this.rotate(url)) break;
     }
-
-    if (!res || !res.ok) {
-      throw new Error(`RPC HTTP error: ${res?.status} ${res?.statusText}`);
-    }
-
-    const json = (await res.json()) as { error?: { message: string; code: number }; result?: any };
-    if (json.error) {
-      throw new Error(`RPC Error (${json.error.code}): ${json.error.message}`);
-    }
-    return json.result;
+    throw lastErr instanceof Error ? lastErr : new Error('RPC request failed');
   }
 
   public async ethCall(callParams: RpcCallParams, blockTag: string = 'latest'): Promise<string> {
@@ -73,29 +90,47 @@ export class JsonRpcClient {
     const out: (string | null)[] = new Array(calls.length).fill(null);
     const groups: number[][] = [];
     for (let i = 0; i < calls.length; i += batchSize) groups.push(calls.slice(i, i + batchSize).map((_, j) => i + j));
+    // An item that errors for any reason other than an EVM revert (throttling, timeouts, node errors) is
+    // retried, never reported as a revert: a revert is a real answer ("too large"), a throttle is not.
+    const isRevert = (e: any): boolean => e?.code === 3 || /revert/i.test(String(e?.message ?? ''));
     let next = 0;
     const worker = async (): Promise<void> => {
       while (next < groups.length) {
-        const idxs = groups[next++];
-        const body = idxs.map((ci, j) => ({
-          jsonrpc: '2.0', id: j, method: 'eth_call',
-          params: [{ to: calls[ci].to, data: calls[ci].data, gas: '0x' + gas.toString(16) }, blockTag],
-        }));
-        let json: any[] | null = null;
-        for (let attempt = 0; attempt < 8 && !json; attempt++) {
+        let pending = groups[next++];
+        for (let attempt = 0; attempt < 8 && pending.length; attempt++) {
+          const url = this.rpcUrl;
+          const body = pending.map((ci, j) => ({
+            jsonrpc: '2.0', id: j, method: 'eth_call',
+            params: [{ to: calls[ci].to, data: calls[ci].data, gas: '0x' + gas.toString(16) }, blockTag],
+          }));
+          const retry: number[] = [];
+          let json: any[] | null = null;
           try {
-            const res = await fetch(this.rpcUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+            const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
             if (res.ok) {
               const parsed = await res.json();
               if (Array.isArray(parsed)) json = parsed;
             }
           } catch (_e) {
-            /* network error or timeout: retry */
+            /* network error or timeout: retry the whole group */
           }
-          if (!json) await new Promise((r) => setTimeout(r, Math.min(15_000, 500 * 2 ** attempt)));
+          if (json) {
+            const seen = new Set<number>();
+            for (const r of json) {
+              seen.add(r.id);
+              if (typeof r.result === 'string') out[pending[r.id]] = r.result;
+              else if (r.error && isRevert(r.error)) out[pending[r.id]] = null; // genuine revert
+              else { retry.push(pending[r.id]); if (process.env.RPC_DEBUG) console.error('batchCall non-revert error:', JSON.stringify(r.error)); } // transient error
+            }
+            pending.forEach((ci, j) => { if (!seen.has(j)) retry.push(ci); }); // missing from the response
+          } else {
+            retry.push(...pending);
+          }
+          pending = retry;
+          if (pending.length && attempt >= 2) this.rotate(url); // keeps failing here: try the other endpoint
+          if (pending.length) await new Promise((r) => setTimeout(r, Math.min(15_000, 500 * 2 ** attempt)));
         }
-        if (!json) throw new Error('batchCall: RPC batch failed after retries');
-        for (const r of json) if (typeof r.result === 'string') out[idxs[r.id]] = r.result;
+        if (pending.length) throw new Error(`batchCall: ${pending.length} call(s) failed with non-revert errors after retries`);
       }
     };
     await Promise.all(Array.from({ length: Math.min(concurrency, groups.length) }, worker));
