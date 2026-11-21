@@ -1,4 +1,4 @@
-import { SPOKE_LIQUIDATION_CONFIG } from './config.ts';
+import { DUST_LIQUIDATION_THRESHOLD_USD, SPOKE_LIQUIDATION_CONFIG } from './config.ts';
 import type { BorrowerCollateral, LiquidationSimulationResult } from './types.ts';
 
 /**
@@ -110,9 +110,17 @@ export function simulatePositionLiquidation(
     config.TARGET_HEALTH_FACTOR
   );
 
-  // A liquidator can only seize what the borrower holds in that reserve.
-  const maxRepayFromReserve = primaryCollateral.valueUSD / (1.0 + bonus);
-  if (repayDebtUSDC > maxRepayFromReserve) repayDebtUSDC = maxRepayFromReserve;
+  // Dust rules from aave-v4 LiquidationLogic._calculateLiquidationAmounts (threshold $1,000):
+  //  1. if repaying to target would leave less than the threshold of debt, all debt is repaid;
+  //  2. seizure cannot exceed what the borrower holds in that reserve (then repay follows from the collateral);
+  //  3. if seizure would leave less than the threshold of that collateral while debt remains, all of it is seized.
+  const dust = DUST_LIQUIDATION_THRESHOLD_USD;
+  if (repayDebtUSDC < debtUSDC && debtUSDC - repayDebtUSDC < dust) repayDebtUSDC = debtUSDC;
+  const collateralValue = primaryCollateral.valueUSD;
+  const seizeValue = repayDebtUSDC * (1.0 + bonus);
+  if (seizeValue > collateralValue || (repayDebtUSDC < debtUSDC && collateralValue - seizeValue < dust)) {
+    repayDebtUSDC = Math.min(collateralValue / (1.0 + bonus), debtUSDC);
+  }
 
   const totalCollateralValueToSeizeUSD = repayDebtUSDC * (1.0 + bonus);
   const seizedCollateralAmountUI =

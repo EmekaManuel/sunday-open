@@ -6,3 +6,13 @@ dist/
 .DS_Store
 data/spoke_index.json
 data/dex_pools_v4.json
+contracts/out/
+cache/
+contracts/lib/
+broadcast/
+data/fork_test.log
+data/rehearsal_state.json
+data/publisher_state.json
+data/predictions/
+data/recorder.log
+data/recorder.pid

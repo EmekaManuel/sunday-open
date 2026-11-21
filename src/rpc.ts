@@ -38,7 +38,7 @@ export class JsonRpcClient {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method, params }),
-            signal: AbortSignal.timeout(30_000),
+            signal: AbortSignal.timeout(Number(process.env.RPC_TIMEOUT_MS || 30_000)),
           });
           if (res.ok || (res.status !== 429 && res.status < 500)) break;
           lastErr = new Error(`RPC HTTP error: ${res.status} ${res.statusText}`);
@@ -106,7 +106,7 @@ export class JsonRpcClient {
           const retry: number[] = [];
           let json: any[] | null = null;
           try {
-            const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+            const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(Number(process.env.RPC_TIMEOUT_MS || 30_000)) });
             if (res.ok) {
               const parsed = await res.json();
               if (Array.isArray(parsed)) json = parsed;

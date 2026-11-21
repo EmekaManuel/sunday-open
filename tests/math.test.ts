@@ -66,29 +66,30 @@ console.log('--- Testing Sunday Open Mathematical Engine ---');
   console.log(`✓ Target-HF Repay amount restores position to exactly 1.24 (Repay: $${repay.toFixed(2)} USDC)`);
 }
 
-// 4. simulatePositionLiquidation
+// 4. simulatePositionLiquidation (synthetic fixtures, not real positions)
 {
-  const simulation = simulatePositionLiquidation(
-    '0x1234567890123456789012345678901234567890',
-    1000,
-    [
-      {
-        tokenAddress: '0xb20000000000000000000000000000000000108C',
-        ticker: 'NVDAc',
-        rawAmount: 10000000000000000000n,
-        uiAmount: 10,
-        priceUSD: 140,
-        valueUSD: 1400,
-        collateralFactor: 0.70,
-        weightedValueUSD: 980,
-      },
-    ]
-  );
+  const coll = (units: number, price: number) => ({
+    tokenAddress: '0xb20000000000000000000000000000000000108C' as `0x${string}`,
+    ticker: 'NVDAc', rawAmount: BigInt(units * 1e8), uiAmount: units, priceUSD: price, valueUSD: units * price,
+    collateralFactor: 0.70, weightedValueUSD: units * price * 0.70, fridayPriceUSD: price, maxLiquidationBonus: 0.055, liquidationFee: 0.1,
+  });
+  const ADDR = '0x1234567890123456789012345678901234567890';
 
-  assert(simulation !== null);
-  assert.strictEqual(simulation.seizedCollateralTicker, 'NVDAc');
-  assert(Math.abs(simulation.postHF - 1.24) < 1e-4);
-  console.log('✓ Full position liquidation simulation matches contract mechanics');
+  // large enough that no dust rule applies: repay goes exactly to the target HF
+  const big = simulatePositionLiquidation(ADDR, 10000, [coll(100, 140)])!; // collateral 14000, weighted 9800, HF 0.98
+  assert(big !== null);
+  assert.strictEqual(big.seizedCollateralTicker, 'NVDAc');
+  assert(Math.abs(big.postHF - 1.24) < 1e-4);
+  assert(big.repayDebtUSDC < 10000);
+
+  // dust rule 1: repaying to target would leave under $1,000 of debt -> all debt is repaid
+  const small = simulatePositionLiquidation(ADDR, 1000, [coll(10, 140)])!; // HF 0.98, target repay ~ $515 leaves $485
+  assert(Math.abs(small.repayDebtUSDC - 1000) < 1e-6, `repay ${small.repayDebtUSDC}`);
+
+  // dust rule 3: the seizure would leave under $1,000 of collateral while debt remains -> seize it all
+  const leaveDust = simulatePositionLiquidation(ADDR, 5000, [coll(36, 140)])!; // collateral 5040, weighted 3528, HF 0.7056
+  assert(Math.abs(leaveDust.seizedCollateralValueUSD - 5040) < 1e-6, `seized ${leaveDust.seizedCollateralValueUSD}`);
+  console.log('✓ Liquidation simulation matches contract mechanics incl. $1,000 dust rules');
 }
 
 // 5. Median & Disagreement Check

@@ -102,6 +102,9 @@ MAG7_TOKENS.SPCXc = SPCXC_TOKEN;
 export const USDC_RESERVE_ID = 7;
 export const SPOKE_DEPLOY_BLOCK = 51_478_830; // first block with code (binary search over eth_getCode)
 
+/** Spoke.DUST_LIQUIDATION_THRESHOLD = 1000e26 (aave-v4 LiquidationLogic.sol): leftover collateral or debt below $1,000 is not allowed. */
+export const DUST_LIQUIDATION_THRESHOLD_USD = 1000;
+
 export const SPOKE_LIQUIDATION_CONFIG = {
   TARGET_HEALTH_FACTOR: 1.24,
   MAX_LIQUIDATION_BONUS: 0.055, // 5.5%
