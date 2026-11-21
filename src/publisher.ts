@@ -165,7 +165,11 @@ export class Publisher {
   }
 
   async cycle(db: SundayOpenDB): Promise<void> {
-    const state = await buildMarketState({ refreshIndex: true, db });
+    await this.runWithState(await buildMarketState({ refreshIndex: true, db }));
+  }
+
+  /** One publisher step on an already-built state (the server shares its state with the recorder and publisher). */
+  async runWithState(state: MarketState): Promise<void> {
     const ps = loadState();
     console.log(`[${new Date().toISOString()}] publisher cycle (${this.cfg.send ? 'LIVE' : 'dry run'}), frozen=${state.feed.scheduledFrozen}, warnings=${state.warnings.length}`);
     if (state.feed.anyFrozen) {

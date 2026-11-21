@@ -7,9 +7,13 @@ primary_region = "iad"
 [http_service]
   internal_port = 3000
   force_https = true
-  auto_stop_machines = false
+  auto_stop_machines = false   # the recorder and publisher must never sleep
   auto_start_machines = true
   min_machines_running = 1
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"
 
 [[mounts]]
   source = "sunday_open_data"
@@ -17,4 +21,11 @@ primary_region = "iad"
 
 [env]
   PORT = "3000"
-  ENABLE_NETWORK = "true"
+  EMBED_WORKERS = "1"
+  STATE_REFRESH_MS = "60000"
+  RECORDER_INTERVAL_MS = "300000"
+  PUBLISHER_INTERVAL_MS = "300000"
+  SQLITE_DB_PATH = "/app/data/sunday_open_v2.db"
+  PUBLISHER_STATE_FILE = "/app/data/publisher_state.json"
+  # Secrets (never in this file): BASE_RPC_URL, BASE_BULK_RPC_URL, BASE_LOGS_RPC_URL, and later
+  # PUBLISHER_PRIVATE_KEY, WEEKEND_PRICE_ADDRESS, PREDICTION_LEDGER_ADDRESS, PUBLISHER_SEND, BUILDER_CODE

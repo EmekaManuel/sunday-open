@@ -1,13 +1,17 @@
 import { SundayOpenDB } from './db.ts';
-import { buildMarketState, serializeState } from './state.ts';
+import { buildMarketState, serializeState, type MarketState } from './state.ts';
 
 /**
  * One recorder cycle: read everything once, write the per-source tables and a full state snapshot.
  * `label` marks official predictions (e.g. "saturday-noon-et", "sunday-1800-et").
  */
 export async function runRecorderCycle(db: SundayOpenDB, label: string | null = null): Promise<void> {
-  const timestamp = Math.floor(Date.now() / 1000);
-  const state = await buildMarketState({ refreshIndex: true, db });
+  await recordState(db, await buildMarketState({ refreshIndex: true, db }), label);
+}
+
+/** Write an already-built state into the per-source tables and the state snapshot table. */
+export function recordState(db: SundayOpenDB, state: MarketState, label: string | null = null): void {
+  const timestamp = Math.floor(state.timestamp / 1000);
 
   for (const [ticker, o] of Object.entries(state.oracles)) {
     db.recordOracle({

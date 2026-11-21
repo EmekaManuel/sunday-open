@@ -7,11 +7,18 @@ import { buildMarketState, withScenario, serializeState, type MarketState, type 
 import { prepareRepay } from './repay.ts';
 import { SundayOpenDB } from './db.ts';
 import { buildPrediction, hashPrediction } from './prediction.ts';
-import { commitSchedule } from './publisher.ts';
+import { commitSchedule, configFromEnv, Publisher } from './publisher.ts';
+import { recordState } from './recorder.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
+
+// First boot on an empty volume: start from the committed index snapshots instead of rescanning from the deploy block.
+for (const f of ['spoke_index.json', 'dex_pools_v4.json']) {
+  const dst = path.join('data', f), src = path.join(__dirname, '..', 'seed', f);
+  if (!fs.existsSync(dst) && fs.existsSync(src)) { fs.mkdirSync('data', { recursive: true }); fs.copyFileSync(src, dst); console.log(`seeded data/${f}`); }
+}
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const db = new SundayOpenDB();
@@ -22,12 +29,40 @@ let live: MarketState | null = null;
 let lastError: string | null = null;
 let inflight: Promise<void> | null = null;
 
+// One process does the RPC work for everything: the page, the recorder and the publisher share each state read.
+const EMBED = process.env.EMBED_WORKERS === '1';
+const RECORD_EVERY_MS = Number(process.env.RECORDER_INTERVAL_MS || 300_000);
+const PUBLISH_EVERY_MS = Number(process.env.PUBLISHER_INTERVAL_MS || 300_000);
+let lastRecorded = 0;
+let lastPublished = 0;
+let publisher: Publisher | null = null;
+if (EMBED && process.env.PUBLISHER_PRIVATE_KEY && process.env.WEEKEND_PRICE_ADDRESS && process.env.PREDICTION_LEDGER_ADDRESS) {
+  publisher = new Publisher(configFromEnv());
+  console.log(`publisher ${publisher.address} enabled (${process.env.PUBLISHER_SEND === '1' ? 'LIVE' : 'dry run'})`);
+} else if (EMBED) {
+  console.log('publisher disabled: set PUBLISHER_PRIVATE_KEY, WEEKEND_PRICE_ADDRESS and PREDICTION_LEDGER_ADDRESS to enable');
+}
+
+async function runWorkers(state: MarketState): Promise<void> {
+  const now = Date.now();
+  if (now - lastRecorded >= RECORD_EVERY_MS) {
+    lastRecorded = now;
+    try { recordState(db, state); }
+    catch (e) { console.error('record failed:', (e as Error).message); }
+  }
+  if (publisher && now - lastPublished >= PUBLISH_EVERY_MS) {
+    lastPublished = now;
+    try { await publisher.runWithState(state); } catch (e) { console.error('publisher failed:', (e as Error).message); }
+  }
+}
+
 function refreshLive(): Promise<void> {
   if (inflight) return inflight; // one refresh at a time; callers share it
   inflight = (async () => {
     try {
       live = await buildMarketState({ refreshIndex: true, db });
       lastError = null;
+      if (EMBED) await runWorkers(live);
     } catch (e) {
       lastError = (e as Error).message;
       console.error(`[${new Date().toISOString()}] state refresh failed: ${lastError}`);
