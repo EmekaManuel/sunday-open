@@ -900,6 +900,12 @@ if (window.matchMedia) {
 }
 
 // ---------- boot ----------
+// Deep link: /?tab=record|stocks|book|safety|pools|how opens that tab.
+{
+  const t = new URLSearchParams(location.search).get('tab');
+  const b = t && document.querySelector(`.tab[data-pane="${t}"]`);
+  if (b) b.click();
+}
 // Deep link for sharing and screen recordings: /?gap=-10&ticker=ALL starts in that hypothetical scenario.
 {
   const q = new URLSearchParams(location.search);
