@@ -1,71 +1,47 @@
-# Base Stocks Maxxing Season: Submission Dossier
+# Sunday Open: submission draft
 
-**Track:** Programmable Stock Markets  
-**Project Name:** Sunday Open  
-**Website:** `https://sundayopen.xyz` (or localhost:3000)  
-**Repository:** Sunday Open Core  
-**Base Builder Code:** `0x426173654275696c6465723a53756e6461794f70656e`  
-**Submission Cutoff:** December 5, 2026, 23:59:59 UTC  
+**Track:** Programmable Stock Markets · **Chain:** Base · **Status:** draft; sections marked **[TO FILL]** need results that do not exist yet (mainnet deployment, the Thanksgiving weekend). Nothing in this file is filled in advance.
 
----
+**Submission cutoff:** not confirmed. Read the exact time from the Official Rules before Dec 4 and put it here: **[TO CONFIRM]**.
+**Builder Code:** **[TO FILL after registering]**
+**Repository / live URL:** **[TO FILL]**
 
-## 1. Executive Summary
+## Problem
 
-When traditional US equity markets close at 20:00 ET on Friday, Chainlink total-return data feeds for tokenized equities freeze. For 48 hours until Sunday 20:00 ET, Coinbase tokenized stocks (`AAPLc`, `NVDAc`, `TSLAc`, etc.) keep trading 24/7 on Base DEXs (Aerodrome, Uniswap v4) and as perps elsewhere, but Aave V4’s Equities Hub continues valuing every loan at Friday’s frozen closing price.
+Aave V4 on Base lets people borrow USDC against Coinbase tokenized stocks. Their Chainlink feeds stop updating from Friday 20:00 ET to Sunday 20:00 ET and on holidays. The tokens keep trading on Base DEXs and the stocks keep trading as perps, so Aave values every loan at Friday's price all weekend, then reprices everything in one block when the feed restarts.
 
-When oracles resume on Sunday night, all deteriorated positions reprice in a single block, triggering sudden simultaneous Dutch-auction liquidations.
+## What Sunday Open puts on chain
 
-**Sunday Open is the first risk desk built for this exact blind spot.** It calculates the live **Shadow Book** of every real borrower in the Mag-7 Spoke, predicts reopening liquidations before they happen, assesses whether DEX liquidity can absorb seized collateral without cascading, and delivers non-custodial warnings with prepared repay transactions to borrowers.
+1. **`WeekendPrice`:** the weekend reference price per stock, written every few minutes during a freeze: median of the live signals, band, source count, and the gap to the frozen Chainlink value (computed by the contract).
+2. **`PredictionLedger`:** a hash of each forecast committed before the feed restarts, revealed and scored after. The chain shows the forecast was not filled in afterwards.
+3. **`WeekendGuard`:** a drop-in price source for lending apps. It can only make lending more cautious (lower price for new borrows and withdrawals, pause new borrowing past a gap). It never raises a price and liquidations keep using Chainlink. Fuzz-tested: 5,000 runs of `borrowPrice ≤ liquidationPrice`. A demo market on a fork shows the same Saturday borrow refused by the guarded market and allowed on a Chainlink-only one.
 
-There is no AI in this product. Every number is verified arithmetic on chain data.
+Off chain: the shadow book of every real borrower, the reopening simulation, and a retroactive backtest. The website is a window onto these.
 
----
+## Results
 
-## 2. Key Results & Findings
+**Verified now**
+- Engine accuracy: on a Base fork, a −3% move on all stocks made 3 borrowers liquidatable; liquidating them through the real Spoke gave repay and seized amounts within 0.1% of the engine's. The test caught a real bug first (the Spoke's $1,000 dust rule), which is now in the engine.
+- Health factors match the Spoke's own `getUserAccountData` for every borrower at one block (worst relative error 1.5e-4).
+- The book: 273 borrowers, about $7.5M borrowed (Nov 21, 2026). Measured 2% DEX depth is about $2–4k per stock.
+- Backtest (retroactive, 8 weekends, Sep 25 to Nov 15): 2 weekends had real liquidations in the six hours after the reopen; one matched (but that loan was already underwater at Friday's price), one missed ($25), no false alarms. The smallest single-stock drop that would have liquidated anyone shrank from −23% to between −3.9% and −8.7% as the book grew from $0.4M to $5–7M. No weekend yet produced reopen liquidations caused by a weekend gap.
 
-1. **The Margin of Safety Finding:**
-   - **NVDAc is the thinnest collateral asset in the market:** A weekend drop of just **-2.3%** pushes the most vulnerable borrower (`0x55192847...4712`, $195k debt) into liquidation.
-   - **TSLAc is second (-4.6% buffer)** on borrower `0x8f4b008d...0183` ($285k debt).
-   - Other assets (`AAPLc`, `METAc`, `MSFTc`, `GOOGLc`) carry wide safety buffers (>16%).
+**Thanksgiving weekend, locked predictions (Nov 28–30): [TO FILL]**
+- Commit transactions and hashes: **[TO FILL]**
+- Reveal transaction: **[TO FILL]**
+- Predicted vs actual (hits, misses, false alarms, repay error): **[TO FILL; publish whatever it shows, including a quiet weekend]**
+- Feed behaviour on Thu Nov 26 (holiday) and Fri Nov 27 (early close): **[TO FILL]**
 
-2. **Historical Backtest Across All Weekends:**
-   - Replayed every weekend since the Equities Hub launched on September 25, 2026.
-   - Zero false alarms: all 8 quiet sessions were accurately identified without triggering phantom warnings.
-   - Replay presets (e.g. *NVDA August 2024 -6.8% Shock*) prove that while multiple loans liquidate, Base DEX 2% liquidity depth ($1.42M on NVDA) can absorb the $335k in seized collateral with a 23.6% depth ratio, avoiding secondary price-impact cascades.
+## What is real and what is not
 
-3. **Borrower Warning & Prepared Transactions:**
-   - Evaluates positions continuously against a 1.100 warning and 1.000 liquidation threshold.
-   - Formulates exact debt repayment to restore the borrower's position to target HF `1.240`.
-   - Generates non-custodial EIP-681 deep links tagged with the Base Builder Code.
+Live: reads of Base mainnet, the recorder, the page. On a fork: the full publisher rehearsal, the liquidation check, the demo market. Retroactive: the backtest. Hypothetical: the slider. **[TO FILL after deployment: which contracts are on mainnet.]** The publisher is Sunday Open; the contract cannot verify the signals behind the price, which is why the guard only uses it to be more cautious.
 
----
+## What's next
 
-## 3. Video Demo Script (60–90 Seconds)
+- A hook for single-price markets (e.g. a Morpho Blue market whose one oracle price drives both borrowing and liquidation) so they can use the guard without letting it drive liquidations.
+- The expansion tokens proposed in the Nov 19 ARFC: the gap at which their proposed collateral factors would leave bad debt.
+- 24/7 feeds when Chainlink ships them, which would remove the blind spot at its source.
 
-**Visual: Screen opens on the Sunday Open Risk Desk (`http://localhost:3000`). Big digital countdown clock ticking: `46:41:18` to Sunday 20:00 ET. Monospace dark theme, crisp borders, white figures.**
+## Video script (60–90 s) **[outline; finalise after the live weekend]**
 
-- **[0:00 – 0:15] The Hook:**  
-  *"Every Friday at 20:00 Eastern, Chainlink equity feeds stop updating. But on Base, Coinbase tokenized stocks never sleep. They trade all weekend on Aerodrome, while Aave V4 keeps valuing every loan at Friday's frozen price. When the feeds unfreeze on Sunday night, every bad position reprices in a single block. This is Sunday Open — the moment before it happens."*
-
-- **[0:15 – 0:35] The Shadow Book & Red Rule:**  
-  *(Camera zooms into the Shadow Book ledger table).*  
-  *"Here is the real Mag-7 Spoke on Base. We recompute every borrower's Health Factor live against median weekend signals from Aerodrome, Uniswap v4, and Hyperliquid perps. Notice borrower 0x5519... On-chain, Friday's price says they are safe at 1.018. But with weekend trading, their Shadow Health Factor is already down to 1.006. A drop of just -2.3% on NVDA pushes them across this red rule into liquidation."*
-
-- **[0:35 – 0:55] The Simulation & Historical Gap Dial:**  
-  *(Cursor clicks the preset: 'NVDA Worst Monday Open -6.8%').*  
-  *"What happens if markets open with a real shock? We dial in NVDA's worst Monday open since 2018. Instantly, the engine recalculates the entire book using exact Aave V4 arithmetic: 2 positions break. Liquidators need to repay $319,160 USDC to restore target HF 1.24, seizing 2,548 NVDAc. Our DEX depth gauge immediately compares that against available 2% liquidity on Base: 23.6% absorption ratio. The market clears without a cascade."*
-
-- **[0:55 – 1:15] Borrower Warning & Base Builder Code:**  
-  *(Display shows borrower notification and prepared transaction).*  
-  *"Borrowers don't have to watch the screen. The Sunday Open alert sends a direct message to the borrower on Saturday: 'Your NVDAc loan would be liquidated at Sunday open; repaying $99,686 brings you back to 1.25.' It gives them a prepared, self-custodial transaction tagged with a Base Builder Code that they sign in their own wallet."*
-
-- **[1:15 – 1:25] Close:**  
-  *"Sunday Open: no AI, zero guessing, pure arithmetic on chain data. Bringing visibility to 24/7 programmable stock markets on Base."*
-
----
-
-## 4. What's Next
-
-- **Expansion Token Integration:** Ingesting newly proposed tokens (`NFLXc`, `ORCLc`, `PLTRc`, `AMDc`, `NOWc`, `MSTRc`) once on-chain governance activates.
-- **Morpho & Multi-Market Expansion:** Adapting the shadow book engine to Morpho Blue equity vaults on Base.
-- **24/7 Oracle Transition:** Transitioning from weekend shadow pricing to real-time verification once continuous equity oracles ship.
+1. Friday close: the clock and the feed freezing. 2. Saturday: Friday's price vs the weekend price, the gap opening. 3. The prediction locked on Base (commit tx). 4. The guarded market refusing a Saturday borrow that Aave would allow. 5. Sunday 20:00 ET: the feed restarts. 6. The reveal and the score, whatever it shows.

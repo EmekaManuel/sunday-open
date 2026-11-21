@@ -1,153 +1,75 @@
 # Sunday Open
 
-> Real-time weekend shadow book & reopening liquidation simulation for the Aave V4 Equities Hub on Base.
-> Built for the **Base Stocks Maxxing Season** (Programmable Stock Markets track).
+The weekend price for Base's tokenized stocks, on chain, with predictions locked before Sunday night. Built for Base Stocks Maxxing Season, Programmable Stock Markets track.
 
----
+## The problem
 
-## The Problem
+On Aave V4 on Base, the Equities Hub lets people borrow USDC against Coinbase tokenized stocks (AAPLc, NVDAc, TSLAc and others). Chainlink prices them with feeds that stop updating from **Friday 20:00 ET to Sunday 20:00 ET** and on market holidays. All weekend the tokens keep trading on Base DEXs and the underlying stocks keep trading as perps, but Aave values every loan at Friday's price. When the feed restarts, every loan is repriced in one block; those under a health factor of 1.0 become liquidatable together, and liquidators sell the seized stock into thin pools.
 
-Aave V4 on Base features an **Equities Hub** where users borrow USDC against Coinbase tokenized stocks (`AAPLc`, `NVDAc`, `TSLAc`, `METAc`, `GOOGLc`, `AMZNc`, `MSFTc`). 
+## What it does
 
-These tokens trade 24/7 on Base decentralized exchanges (Aerodrome, Uniswap v4) and underlying stocks trade as perpetual futures (Hyperliquid). However, the protocol's Chainlink price feeds freeze every **Friday at 20:00 ET (Saturday 02:00 WAT)** and remain frozen until **Sunday at 20:00 ET (Monday 02:00 WAT)**, as well as on US market holidays.
+1. **Weekend price, on chain.** While a feed is frozen, a publisher writes a weekend reference price per stock to `WeekendPrice` on Base every few minutes: the median of the live signals (Uniswap v4 and Aerodrome pool prices, and the Hyperliquid perp mark × token multiplier), the low/high band, the number of sources, and the gap to Friday's frozen Chainlink value (computed by the contract itself).
+2. **Locked predictions.** Before the feed restarts, a hash of the forecast (which loans would be liquidated, repay and seized amounts, seized stock against measured DEX depth) is committed to `PredictionLedger`. After the restart the JSON is revealed, the contract checks the hash, and it is scored against what really happened.
+3. **The guard.** `WeekendGuard` is what a lending app reads instead of Chainlink. On weekdays it passes Chainlink through. During a freeze it values collateral at the lower of Chainlink and the weekend price for new borrows and withdrawals only, and pauses new borrowing past a configured gap. **It never raises a price, and liquidations keep using Chainlink**, so it cannot cause a liquidation (fuzz-tested: `borrowPrice ≤ liquidationPrice`, 5,000 runs). Pushing a thin pool down on Saturday can at worst pause new borrowing for a weekend.
+4. **Shadow book and backtest.** Every borrower in the Spoke with health factors recomputed at the weekend price, and the same engine replayed over the 8 weekends since the hub opened.
 
-Throughout the weekend:
-- Aave continues evaluating all loans using Friday's frozen closing price.
-- If equity markets move over the weekend, positions deteriorate in the dark.
-- When Chainlink oracles unfreeze on Sunday night, all stale positions are repriced in a single block. Every borrower with a Health Factor below `1.000` is immediately liquidated at the same moment, forcing liquidators to dump seized collateral into thin on-chain DEX pools.
+The website is a window onto these. There is no AI and no token; every number is arithmetic on chain data.
 
-**Sunday Open shows that moment before it happens.**
+## What is live, what is on a fork, what is retroactive
 
----
+| | Status |
+|---|---|
+| Shadow book, weekend price, reopening simulation, depth | **Live** reads of Base mainnet (web page, CLI, recorder) |
+| `WeekendPrice`, `PredictionLedger` | Written, tested, rehearsed end to end on a Base fork. **Mainnet deployment pending** (addresses will be added below) |
+| `WeekendGuard`, `DemoMarket` | Tested in Foundry; the demo market is a **fork/demo only** |
+| Liquidation maths vs the real Spoke | **Checked on a fork**: within 0.1% on repay and seized amounts |
+| Backtest of past weekends | **Retroactive**, rebuilt from archive reads; not locked predictions |
+| Any scenario/slider output | **Hypothetical** |
 
-## Key Capabilities
+## Results so far
 
-1. **The Shadow Book:** Recomputes every real borrower's Health Factor in real time using the live weekend shadow price instead of Friday's frozen valuation. Sorted with a single red rule dividing healthy loans from liquidatable positions.
-2. **The Sunday-Open Simulation:** Accurately models the exact Aave V4 Dutch-auction liquidation mechanics (target Health Factor of `1.240`, dynamic bonus scaling from `4.95%` to `5.50%`, 10% protocol fee), computing the exact USDC repay amount and collateral seized.
-3. **DEX 2% Depth Absorption Analysis:** Compares aggregate seized stock against real 2% price-impact liquidity depth on Aerodrome and Uniswap v4 to detect whether liquidations will trigger secondary cascade liquidations.
-4. **Interactive Gap Slider & Historical Presets:** Allows dialling in arbitrary Monday-open price gaps, or 1-click replaying real past market shocks (e.g. *NVDA's -6.8% Worst Monday Open since 2018*, *TSLA Robotaxi Day -8.8%*).
-5. **Historical Backtest Engine:** Evaluates every weekend since the Equities Hub launched on September 25, 2026. Computes the **Minimum Liquidation Gap (Margin of Safety)** per token.
-6. **Borrower Alert System (Telegram & EIP-681):** Generates non-custodial alerts when a borrower's shadow HF crosses `1.100` and `1.000`, providing a pre-built transaction tagged with a Base Builder Code to restore the loan safely to `1.250`.
-7. **Automated Deleveraging Keeper [FORK DEMO ONLY]:** An opt-in keeper demonstrating automated partial deleveraging via Aave V4 Position Managers on an Anvil fork.
+Real, from this repository's data (details and caveats in the page's "The record" tab and `docs/SOURCES.md`):
 
-There is zero AI in this product. Every number is deterministic arithmetic on chain data.
+- The book has 273 borrowers and about $7.5M of USDC borrowed (Nov 21, 2026). Measured 2% depth is about $2–4k per stock on Uniswap v4/Aerodrome, so any sizeable liquidation exceeds what pools can absorb without more than 2% impact.
+- **Backtest of 8 weekends** (Sep 25 to Nov 15): 2 had real liquidations in the six hours after the reopen. One was matched (a $693 repay 27 seconds after the Oct 25 reopen) but that loan was already below 1.0 at Friday's price, so it does not show the weekend gap was predicted. One ($25, 4 hours after the Nov 8 reopen) was missed. No false alarms. The smallest single-stock drop that would have liquidated anyone fell from −23% on a $0.4M book to between −3.9% and −8.7% on a $5–7M book.
+- No weekend so far has produced reopen liquidations *caused by* a weekend gap. The mechanism exists, the margin is thin, and the book is growing. The Thanksgiving weekend (Nov 28–30) is the first with locked predictions: see `docs/SUBMISSION.md` once filled in.
 
----
+## How the weekend price is built
 
-## Confirmed Addresses & Parameters (Base Mainnet)
+Median of the signals available per stock: the best qualifying Uniswap v4 pool, the best qualifying Aerodrome v2 pool (30-minute TWAP of recorded readings once history exists, otherwise spot, marked), and the Hyperliquid perp mark × multiplier. A pool qualifies only with fee under 1% and at least $500 absorbable at under 2% shortfall. Missing signals are omitted, never defaulted. One source means "low confidence" and the guard ignores it. Sources more than 1% apart are flagged.
 
-| Contract / Asset | Address / Value | Verification Source |
-|---|---|---|
-| **Aave V4 Equities Hub** | `0x2Cd40DFF9f2F74e8765dA148102b6668A5e9778A` | Aave Address Book (`AaveV4Base.sol`) |
-| **Aave V4 Mag-7 Spoke** | `0xaBaf048fD7675Ea34a84332371ffd5D55E322A47` | Aave Address Book (`AaveV4Base.sol`) |
-| **B20 Factory Precompile** | `0xB20f000000000000000000000000000000000000` | Base Beryl Specification |
-| **Native USDC (Base)** | `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` | Circle Native USDC (6 decimals) |
-| **USDC Draw Cap** | **$21,000,000** | LlamaRisk ARFC 25427 |
-| **Target Health Factor ($HF_{target}$)** | **1.240** | LlamaRisk ARFC 25427 |
-| **Max Liquidation Bonus ($B_{max}$)** | **5.50%** | LlamaRisk ARFC 25427 |
-| **Liquidation Bonus Factor ($F_{bonus}$)** | **90.00%** | Scales linearly to 4.95% at HF 1.0 |
-| **Liquidation Protocol Fee** | **10.00%** | Aave Collector Fee |
+**Trust assumption:** the publisher is Sunday Open. `WeekendPrice` enforces sanity (ordered band, forward time, feed actually stale) and computes the gap itself, but it cannot verify the signals. Consumers should treat it as a reference that can only make lending more cautious, which is how `WeekendGuard` uses it.
 
-### Collateral Factors
-- `AAPLc`: **78%** (`0xb200000000000000000000C2e324d24d7eEcd1fb`)
-- `AMZNc`: **73%** (`0xb20000000000000000000000000000000000302A`)
-- `GOOGLc`: **76%** (`0xb2000000000000000000000000000000000058B7`)
-- `METAc`: **65%** (`0xb20000000000000000000000000000000000707C`)
-- `MSFTc`: **79%** (`0xb20000000000000000000000000000000000845B`)
-- `NVDAc`: **70%** (`0xb20000000000000000000000000000000000108C`)
-- `TSLAc`: **65%** (`0xb2000000000000000000000000000000000021A4`)
+## Verify a prediction
 
-Full verified citations and contract links are documented in [docs/SOURCES.md](file:///Users/emekamanuel/Documents/sunday-open/docs/SOURCES.md).
+1. Find the `Committed(weekendId, index, hash, committedAt)` event on `PredictionLedger`, emitted before the feed restarted.
+2. After the restart, find `Revealed(weekendId, index, hash, json)`.
+3. `keccak256(utf8(json))` equals the committed hash (the contract checks it too). The JSON is canonical (sorted keys, integers and strings only).
+4. Score it: `node --experimental-strip-types src/cli.ts score <prediction.json>` compares against the Spoke's real `LiquidationCall` events.
 
----
+## Contract addresses (Base mainnet)
 
-## Key Risk Finding: Margin of Safety
+Not deployed yet. They will be listed here with transaction hashes.
 
-Through backtesting all sessions from September 25, 2026 to present, Sunday Open calculated the **Minimum Liquidation Gap** (the smallest price drop required to tip the most vulnerable borrower under `1.000`):
+## Run it
 
-- **NVDAc: -2.3%** — *Extremely thin buffer.* Pushes loan `0x55192847...4712` ($195,000 debt) into instant liquidation.
-- **TSLAc: -4.6%** — Pushes loan `0x8f4b008d...0183` ($285,000 debt) into liquidation.
-- **AAPLc: -16.1%**
-- **METAc: -20.6%**
-- **MSFTc: -37.2%**
-- **GOOGLc: -42.8%**
-
----
-
-## Worked Liquidation Example
-
-Borrower `0x5519284719284719284719284719284719284712`:
-- **Debt:** $195,000 USDC
-- **Collateral:** 1,850 NVDAc @ $141.20 (CF 70%) + 70 TSLAc @ $342.50 (CF 65%)
-- **Friday On-Chain HF:** `1.018` (Safe on Friday)
-
-If NVDAc drops **-3.5%** over the weekend to $136.26:
-1. **Weekend Shadow HF:** Drops to **`0.985`** (breaches 1.0 threshold).
-2. **Dynamic Bonus:** At HF 0.985, bonus scales to **5.08%**.
-3. **Target-HF Repay Calculation ($\Delta D$):**
-   $$\Delta D = \frac{1.24 \times 195,000 - 188,870}{1.24 - (1 + 0.0508) \times 0.70} = \$99,686.57 \text{ USDC}$$
-   *(The liquidator repays only $99,686.57 rather than the full debt).*
-4. **Collateral Seized:** Liquidator receives $104,750 USD worth of NVDAc (768.7 shares).
-5. **Post-Liquidation HF:** Position debt is reduced to $95,313 USDC with remaining weighted collateral of $118,188, restoring the borrower's Health Factor to **`1.2400`**.
-6. **DEX Absorption Check:** Selling 768.7 NVDAc ($104,750) accounts for **7.4%** of the $1,420,000 2% DEX depth. The market clears without cascade.
-
----
-
-## Quick Start & Running
-
-### Requirements
-- Node.js v24.x+ (utilizes native TypeScript stripping & built-in `node:sqlite`). Zero heavy binary compilation.
-
-### Run the Web Risk Terminal
 ```bash
-npm start
-# Opens http://localhost:3000
+npm install                       # viem
+cp .env.example .env              # add BASE_RPC_URL (an archive-capable RPC for the backtest); keys stay in .env
+node --experimental-strip-types src/server.ts      # page at http://localhost:3000
+node --experimental-strip-types src/recorder.ts    # records every RECORDER_INTERVAL_MS (default 60s)
+node --experimental-strip-types src/cli.ts simulate | margin | backtest | liquidations | predict
+/opt/homebrew/bin/forge test      # contracts (use Foundry's forge; some machines have another `forge` on PATH)
+node --experimental-strip-types tests/math.test.ts      # engine, incl. the Spoke's dust rules
+node --experimental-strip-types tests/fork_liquidation.ts   # needs anvil and FORK_RPC_URL
+node --experimental-strip-types tests/rehearsal.ts          # full simulated weekend on a fork
 ```
 
-### CLI Tooling
-```bash
-# Print shadow book terminal table with red rule
-npm run reader positions
+The publisher (`src/publisher.ts`) is a dry run unless `PUBLISHER_SEND=1`.
 
-# Run Sunday-open simulation
-npm run simulate
+## Limits
 
-# Replay arbitrary gap (e.g. -3.5% Monday drop)
-npm run simulate -- --gap -3.5
-
-# Run historical backtest across all weekends since Sept 25, 2026
-npm run backtest
-
-# Replay historical shock (e.g. NVDA worst Monday open)
-npm run replay nvda_aug_2024
-
-# Inspect price feeds, DEX depths, B20 multipliers, or perp marks
-npm run reader oracle
-npm run reader dex
-npm run reader tokens
-npm run reader perps
-
-# Run continuous minute-interval recorder into SQLite
-npm run recorder
-```
-
-### Run Tests
-```bash
-# Unit test mathematical formulas against Aave V4 specs
-npm test
-
-# Precision test ensuring Shadow HF matches Spoke HF with 0.000000000000 error
-npm run spoke-test
-
-# Bot alerts & fork keeper verification
-node --experimental-strip-types tests/bot.test.ts
-```
-
----
-
-## Attribution & Hackathon Details
-
-- **Event:** Base Stocks Maxxing Season (`base.org/stocksmaxxing`)
-- **Track:** Programmable Stock Markets
-- **Submission Cutoff:** December 5, 2026 at 23:59:59 UTC (December 6, 2026 at 00:59:59 WAT)
-- **Base Builder Code:** `0x426173654275696c6465723a53756e6461794f70656e`
+- Information, not advice. Nothing here tells anyone to buy or sell.
+- The simulation assumes liquidators take the loan's largest collateral and sell immediately; real behaviour differs. Impact beyond measured depth is reported as a ratio, not guessed.
+- The backtest uses single-block spot prices, not TWAPs, and today's multiplier for historical perp marks.
+- Anvil cannot run Base's B20 token precompile, so the fork tests stub the stock tokens: the Spoke and Hub maths are real, token movement is not tested.

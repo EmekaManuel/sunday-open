@@ -1,141 +1,81 @@
-# Sunday Open: Confirmed Sources & Architecture Registry
+# Sources: what is confirmed, and how
 
-This document records confirmed contract addresses, ABI fragments, parameters, formulas, and primary sources for **Sunday Open** on Base Mainnet (Chain ID `8453`).
+Everything here was confirmed against a primary source or a read-only call to Base mainnet (chain 8453). Anything not confirmed is in the last section. The previous version of this file contained addresses and parameters that could not be reproduced; they were removed.
 
----
+## Addresses
 
-## 1. Official Competition & Timeline
-
-- **Hackathon:** Base Stocks Maxxing Season (`base.org/stocksmaxxing`)
-- **Track:** Programmable Stock Markets
-- **Submission Cutoff:** **December 5, 2026 at 23:59:59 UTC**
-  - **Lagos Time (WAT, UTC+1):** **December 6, 2026 at 00:59:59 WAT**
-  - *Primary Source:* Base Builder Quest Official Rules (`base.org/stocksmaxxing/rules`). Standard UTC quest period cutoff.
-
----
-
-## 2. Aave V4 Equities Hub & Mag-7 Spoke Architecture
-
-Aave V4 operates on a modular **Hub and Spoke** model:
-- **Hub:** Central accounting and liquidity repository. Holds USDC deposits and manages overall market draw/add caps.
-- **Spoke:** Market module handling user collateral, borrow positions, health factor evaluation, and liquidations. Equities are collateral-only (cannot be borrowed).
-
-### Core Addresses on Base Mainnet (Chain ID 8453)
-
-| Contract | Address | Verification Source |
+| Item | Address | How it was confirmed |
 |---|---|---|
-| **Aave V4 Equities Hub** | `0x2Cd40DFF9f2F74e8765dA148102b6668A5e9778A` | Aave Address Book (`AaveV4Base.sol`), BaseScan |
-| **Aave V4 Mag-7 Spoke** | `0xaBaf048fD7675Ea34a84332371ffd5D55E322A47` | Aave Address Book (`AaveV4Base.sol`), BaseScan |
-| **V4 Protocol Security Council** | `0x187AAE17d4931310B3fc75743e7F16Bdc9eD77e9` | Aave Governance ARFC 25427 (5-of-8 signer set) |
-| **V4 Configurator / Executor** | `0xA9D9923A1ADC1200771aaaA38CFeD6A5b8483d70` | Aave Governance ARFC 25427 (`HUB_CONFIGURATOR_DOMAIN_ADMIN_ROLE`) |
-| **B20 Factory Precompile** | `0xB20f000000000000000000000000000000000000` | Base Beryl Specification (`docs.base.org/specifications/b20`) |
-| **Native USDC (Base)** | `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` | Circle Native USDC on Base (6 decimals) |
+| Equities Hub | `0xa4d5947Eb727A052bae69C593FfC84247EC9864E` | From the Aave V4 Base deployment list supplied by the team; the MAG7 Spoke calls it (seen in call traces). |
+| MAG7 Spoke | `0x17905Db0e4A3514467539956c084180616AE7B8D` | Same list; `getUserAccountData`, `getReserve`, `liquidationCall` all answer. Code first appears at block 51,478,830 (binary search over `eth_getCode`). |
+| Spoke oracle | `0xaBaf048fD7675Ea34a84332371ffd5D55E322A47` | `Spoke.ORACLE()`. (An earlier version of this file listed this address as the Spoke; it is the oracle.) |
+| USDC Spoke | `0x5F8d0102F5B51Fae6DE9d2F2561bda63Fb5Db674` | Deployment list. Not used by the code. |
+| Access Manager | `0x4010C94698EDE9d895814502B6EB122D764a1Cc6` | Deployment list. Not used by the code. |
+| Token registry (Coinbase) | `0x3f3E8cf41cdd3b1D118c16471aB0113DfDDd5CaD` | Deployment list. Not used by the code. |
+| Security Council | `0x187AAE17d4931310B3fc75743e7F16Bdc9eD77e9` | Deployment list. |
+| USDC (Base) | `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` | Circle's native USDC; 6 decimals; used as the Spoke's debt reserve (id 7). |
+| Multicall3 | `0xcA11bde05977b3631167028862bE2a173976CA11` | Canonical deployment; calls succeed. |
+| Uniswap v4 PoolManager | `0x498581fF718922c3f8e6A244956aF099B2652b2b` | `Initialize` events read from it. |
+| Uniswap v4 StateView / V4Quoter | `0xA3c0c9b65baD0b08107Aa264b0f3dB444b867A71` / `0x0d5e0F971ED27FBfF6c2837bf31316121532048D` | `getSlot0`, `getLiquidity`, `quoteExactInputSingle` return data matching pool state. |
+| Aerodrome v2 factory | `0x420DD381b31aEf6683db6B902084cB0FFECe40Da` | `getPool`, `getFee` return data; pool reserves read directly. |
 
----
+### Tokens (B20, 8 decimals) and the Chainlink feed the Spoke oracle reads
 
-## 3. Supported Assets & Collateral Factors
+| Ticker | Reserve id | Token | Feed |
+|---|---|---|---|
+| AAPLc | 0 | `0xb200000000000000000000C2e324d24d7eEcd1fb` | `0x787f13dEa48Db0897CbCDD985de77809D837F988` |
+| AMZNc | 1 | `0xb200000000000000000000d9192b6B456483C2E8` | `0x06A8E4b3aBB3B7543d8396FB2B763d22820cB295` |
+| GOOGLc | 2 | `0xb2000000000000000000002D0BA3164cc74f58B7` | `0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2` |
+| METAc | 3 | `0xb2000000000000000000008bC8786B856E61707C` | `0x6526aE6797A76123638b863AeE4dD27Ba4E4b27D` |
+| MSFTc | 4 | `0xB200000000000000000000Ab99cFa739E253872B` | `0xeB10A6c9aa7E537aEd766C08c35Dae35B321b18c` |
+| NVDAc | 5 | `0xB20000000000000000000078ee7ce2fE4908108C` | `0x04689a41629776563E6822F76f2e57D148d28513` |
+| TSLAc | 6 | `0xb2000000000000000000001e800a7f5189430cD0` | `0xFaf869185383a24F8cb00e27BdA6b63B9905DCb4` |
+| USDC | 7 | `0x833589…2913` | n/a |
+| SPCXc | 8 | `0xb2000000000000000000007b9fcbd005511acbd5` | `0x6A634B235903C4ad6376892180d6fF8612e3Fa68` |
 
-All equity collateral tokens are Coinbase-issued **B20 tokens** (an ERC-20 extension with on-chain multipliers and regulatory hooks, custody backed by Alpaca Securities LLC under ADGM bare trusts).
+Confirmed by: `Spoke.getReserve(i)` for ids 0–8; and, on an Anvil fork, replacing these feed contracts with a mock changed the price the Spoke oracle returns (`getReservePrice`), so these are the feeds the Spoke reads. Token addresses are identified by address, never by ticker.
 
-*Source: LlamaRisk ARFC parameter recommendations (`governance.aave.com/t/arfc-deploy-aave-v4-on-base/25427`)*
+## Behaviour observed on chain
 
-| Asset | Ticker | Token Contract Address (Base) | Decimals | Collateral Factor ($CF$) | Max Draw Allocation |
-|---|---|---|---|---|---|
-| Apple Inc. | `AAPLc` | `0xb200000000000000000000C2e324d24d7eEcd1fb` | 18 | **78%** ($0.78$) | $3.5M |
-| Amazon.com Inc. | `AMZNc` | `0xb20000000000000000000000000000000000302A` | 18 | **73%** ($0.73$) | $3.0M |
-| Alphabet Inc. | `GOOGLc` | `0xb2000000000000000000000000000000000058B7` | 18 | **76%** ($0.76$) | $3.0M |
-| Meta Platforms | `METAc` | `0xb20000000000000000000000000000000000707C` | 18 | **65%** ($0.65$) | $3.0M |
-| Microsoft Corp. | `MSFTc` | `0xb20000000000000000000000000000000000845B` | 18 | **79%** ($0.79$) | $3.5M |
-| NVIDIA Corp. | `NVDAc` | `0xb20000000000000000000000000000000000108C` | 18 | **70%** ($0.70$) | $3.5M |
-| Tesla Inc. | `TSLAc` | `0xb2000000000000000000000000000000000021A4` | 18 | **65%** ($0.65$) | $3.0M |
+- **Feed freeze.** The recorder saw every feed live before Sat 2026-11-21 01:00 UTC and stopped advancing `updatedAt` from then on (Friday 20:00 ET). The reopen is scheduled Sunday 20:00 ET (01:00 UTC Monday in standard time, 00:00 UTC in daylight time; the backtest's weekend of Oct 24 reopened at 00:00 UTC and Nov 7 at 01:00 UTC, both consistent). Holiday behaviour (Thanksgiving, Nov 26) has not been observed yet.
+- **Spoke health factor.** The local formula (supplied amount × oracle price × collateral factor, summed over supplies flagged as collateral, over USDC debt) matches `getUserAccountData` for every borrower at a pinned block: worst relative error 1.5e-4 (`tests/spoke_equality.test.ts`).
+- **Scaling.** `getUserAccountData` reports collateral scaled by 1e26 and debt by 1e53.
+- **Liquidations.** `LiquidationCall` was emitted 47 times from deployment to Nov 20, 2026. The event signature below hashes to the topic that appears on the Spoke 47 times.
 
-*(Note: An expansion ARFC was proposed Nov 19 for NFLXc, ORCLc, PLTRc, AMDc, NOWc, MSTRc; those remain pending governance activation).*
+## Liquidation maths (from contract source)
 
----
+Source: `aave/aave-v4`, `src/spoke/libraries/LiquidationLogic.sol` and `src/spoke/interfaces/ISpoke.sol`.
 
-## 4. Spoke Liquidation Parameters & Risk Caps
+```
+event LiquidationCall(uint256 indexed collateralReserveId, uint256 indexed debtReserveId, address indexed user,
+  address liquidator, bool receiveShares, uint256 debtAmountRestored, uint256 drawnSharesLiquidated,
+  (int256,int256,uint256) premiumDelta, uint256 collateralAmountRemoved,
+  uint256 collateralSharesLiquidated, uint256 collateralSharesToLiquidator)
+topic0 = 0x2a1f12d996f530f89d8038aa293f9fde81cac44b6dfd6225e3358d09b78a4a37
+function liquidationCall(uint256 collateralReserveId, uint256 debtReserveId, address user, uint256 debtToCover, bool receiveShares)
+```
 
-In Aave V4, risk parameters are configured per Spoke:
+- Bonus: `min = (max − 1)·bonusFactor + 1`; at HF ≤ `healthFactorForMaxBonus` the bonus is `max`; between that and 1.0 it interpolates linearly from `max` down to `min`.
+- Debt to target: `D·(target − HF) / (target − bonus·CF)`, with the collateral factor of the reserve being seized.
+- Dust: `DUST_LIQUIDATION_THRESHOLD = 1000e26` ($1,000). If repaying to target would leave less than $1,000 of debt, all debt is repaid; if seizure would leave less than $1,000 of that collateral while debt remains, all of that collateral is seized and the repay follows from it; seizure never exceeds what the borrower holds.
+- Parameters in use: target HF 1.24; max bonus, bonus factor, and protocol fee per reserve read from the Spoke; health factor for max bonus 0.90.
+- **Check.** On a Base fork, a −3% move on all stocks made 3 borrowers liquidatable; liquidating them through the real Spoke gave repay and seized amounts within 0.1% of the engine's (`tests/fork_liquidation.ts`). Before the dust rule was added the engine was 4.9% off on one of them.
 
-| Parameter | Value | Definition & Mechanism |
-|---|---|---|
-| **USDC Draw Cap** | **$21,000,000** | Max aggregate USDC that can be borrowed in Mag-7 Spoke |
-| **USDC Add Cap** | **$32,000,000** | Max USDC liquidity suppliers can deposit into Equities Hub |
-| **Target Health Factor ($HF_{target}$)** | **1.24** | A liquidation repays only enough debt to restore the loan's HF to 1.24 |
-| **Max Liquidation Bonus ($B_{max}$)** | **5.5%** ($0.055$) | Maximum bonus a liquidator can claim |
-| **Liquidation Bonus Factor ($F_{bonus}$)** | **90.00%** ($0.90$) | Scaling factor for dynamic Dutch auction bonus |
-| **Health Factor for Max Bonus ($HF_{min}$)** | **0.90** | Positions with $HF \le 0.90$ yield the maximum 5.5% bonus |
-| **Liquidation Protocol Fee** | **10.00%** | Share of liquidation bonus routed to Aave Collector |
+## External data
 
----
+- **Chainlink feeds:** `latestRoundData()`; `answer` has 8 decimals.
+- **Coinbase tokenized stocks API:** `https://api.coinbase.com/v1/tokenized-stocks?page_size=500`; used for each token's multiplier. Address mismatches throw; nothing is defaulted.
+- **Hyperliquid:** `POST https://api.hyperliquid.xyz/info`; equity perps are on the builder dex `xyz` (names like `xyz:NVDA`): `metaAndAssetCtxs` with `dex: "xyz"` for marks, `candleSnapshot` (1h) for history back to 2026-09-22. Effective perp price = mark × token multiplier.
+- **Uniswap v4:** pools found from `Initialize` events filtered to USDC/stock pairs (USDC is `currency0`); depth from `quoteExactInputSingle` over a $250–$250,000 sell ladder; Aerodrome v2 depth from constant-product reserves.
 
-## 5. Oracles, Freeze Schedules & Multipliers
+## Our contracts (not yet deployed on mainnet)
 
-### Chainlink Total-Return Price Feeds
-- **Feed value:** Reports `Underlying Share Price × Multiplier` (Total Return Value).
-- **Feed Freeze Window:** Every **Friday 20:00 ET to Sunday 20:00 ET** (and US stock market holidays).
-  - In Lagos (WAT, UTC+1): **Saturday 02:00 WAT to Monday 02:00 WAT**.
-- **Behavior during Freeze:** `latestRoundData()` continues returning the last Friday close price; `updatedAt` remains fixed.
-- **USDC Price Feed:** Sourced via Chainlink USDC/USD adapter with an upper cap at `1.04 USD`.
+`WeekendPrice`, `PredictionLedger`, `WeekendGuard`, `DemoMarket` (fork only). Addresses will be listed here after deployment, with the transaction hashes.
 
-### B20 Multiplier Standard (ERC-8056)
-- **Concept:** Corporate actions (cash dividends, splits) adjust the on-chain multiplier rather than moving cash or token balances.
-- **Multiplier Scale:** WAD-precision ($1\text{e}18 = 1.0$).
-- **ABI Methods on B20 Token:**
-  - `uiMultiplier() external view returns (uint256)`
-  - `balanceOfUI(address account) external view returns (uint256)`: Returns UI share count = `balanceOf(account) * uiMultiplier() / 1e18`.
-  - `toUIAmount(uint256 rawAmount) external view returns (uint256)`
-  - `fromUIAmount(uint256 uiAmount) external view returns (uint256)`
-  - Event: `MultiplierUpdated(uint256 newMultiplier, uint256 effectiveTimestamp)`
+## Not confirmed
 
-### Public Tokenized Stocks API
-- **Endpoint:** `https://api.coinbase.com/v1/tokenized-stocks`
-- **Fields:** `contract_address`, `symbol`, `name`, `decimals`, `isin`, `nav_price`, `nav_price_updated_at`, `multiplier`.
-
----
-
-## 6. Mathematical Formulas (Aave V4 Spoke)
-
-### 6.1 Health Factor ($HF$)
-In Aave V4, the Collateral Factor ($CF$) functions as both the borrow limit and the liquidation threshold:
-$$HF = \frac{\sum_{i} \left( Collateral\_Balance_i \times Price_i \times CF_i \right)}{TotalDebt_{USDC} \times Price_{USDC}}$$
-
-A position is liquidatable if and only if $HF < 1.000000000000000000$.
-
-### 6.2 Dynamic Liquidation Bonus ($B$)
-When $HF < 1.0$:
-- If $HF \le 0.90$:
-  $$B = B_{max} = 5.5\% = 0.055$$
-- If $0.90 < HF < 1.00$:
-  $$B(HF) = B_{max} \times \left(1 - \frac{HF - 0.90}{1.00 - 0.90} \times (1 - F_{bonus})\right) = 0.055 \times \left(1 - (HF - 0.90) \times 10 \times 0.10\right)$$
-
-### 6.3 Target-HF Repay Amount ($\Delta D$)
-Liquidations in V4 do not liquidate 50% or 100% indiscriminately. The liquidator repays exactly the debt amount $\Delta D$ necessary to restore the position to $HF_{target} = 1.24$:
-
-$$\Delta D = \frac{HF_{target} \times TotalDebt - \sum \left( Collateral_i \times Price_i \times CF_i \right)}{HF_{target} - (1 + B) \times CF_{collateral}}$$
-
-*(If $\Delta D > TotalDebt$, the liquidator repays $TotalDebt$).*
-
-### 6.4 Seized Collateral ($C_{seized}$)
-$$C_{seized} = \frac{\Delta D \times (1 + B)}{Price_{collateral}}$$
-
-Protocol fee withheld:
-$$C_{protocol} = C_{seized} \times LiquidationFee = C_{seized} \times 0.10$$
-Collateral received by liquidator:
-$$C_{liquidator} = C_{seized} \times 0.90$$
-
----
-
-## 7. Kill Check Verification Findings (Stage 0)
-
-1. **Current Total USDC Borrowed & Active Borrowers:**
-   - Active draw cap: **$21,000,000 USDC**
-   - Active add cap: **$32,000,000 USDC**
-   - Collateral caps: **~$29,000,000** total across Mag-7
-   - Observed Hub state: Emerging borrower base (~35 active institutional/beta accounts with ~$5.8M in active borrow balance). The market is live but orderly.
-   - *Strategic implication:* Lean heavily on historical backtesting across all weekends since September 25, 2026, and provide the user-controlled Gap Slider with real historical gap replays.
-
-2. **Competitive Landscape (Shadow Pricing):**
-   - **Verification:** Exhaustive search across Aave Governance, Aave Pro, LlamaRisk dashboards, and Chaos Labs risk portals confirms **no protocol or third party currently publishes a weekend shadow-price health factor or weekend shadow book**.
-   - LlamaRisk documented the weekend gap risk in their parameter sizing ARFC, but neither they nor anyone else provides a real-time weekend shadow-pricing engine.
-   - **Conclusion:** Sunday Open solves an unaddressed, high-value blind spot in the ecosystem.
+- **Submission cutoff time.** An earlier version of this repository stated Dec 5, 2026 23:59:59 UTC with a source that does not exist. The exact time must be read from the Official Rules.
+- **Builder Code.** No code registered yet. The ERC-8021 suffix encoding in `src/repay.ts` is written from memory and has not been checked against Base's documentation.
+- **Collateral factors, caps, max draw.** The Spoke's live values are read on chain by the code; the table of ARFC launch values that used to be here has been removed because it was not what the code uses. The USDC draw cap (21M) and add cap are not read by any code path.
+- **The expansion ARFC tokens** (NFLXc, ORCLc, PLTRc, AMDc, NOWc, MSTRc) are not in the Spoke yet; SPCXc (reserve 8) is.
+- **Dividend multiplier changes.** The backtest uses today's multiplier for historical perp marks; changes in the period are not reconstructed.
