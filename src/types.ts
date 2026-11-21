@@ -53,6 +53,12 @@ export interface ShadowPriceResult {
     hyperliquidPerp?: number; // mark x Coinbase multiplier
   };
   disagreementFlag: boolean; // true if sources disagree > 1%
+  /** Number of independent signals behind the price (DEX pools and the perp mark). */
+  sourceCount: number;
+  /** True when fewer than two signals are live: the price must not be relied on. */
+  lowConfidence: boolean;
+  /** Whether each DEX signal is a 30-minute TWAP of recorded samples or a single spot reading. */
+  basis: { aerodrome?: 'twap30m' | 'spot'; uniswapV4?: 'twap30m' | 'spot' };
 }
 
 export interface BorrowerCollateral {
@@ -98,6 +104,8 @@ export interface LiquidationSimulationResult {
 export interface SundayOpenAggregateSimulation {
   totalPositionsEvaluated: number;
   liquidatableCount: number;
+  /** Each position under 1.0 with its simulated liquidation (first round). */
+  liquidations: LiquidationSimulationResult[];
   totalDebtLiquidatableUSDC: number;
   totalRepayRequiredUSDC: number;
   seizedByToken: Record<string, {

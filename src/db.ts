@@ -177,6 +177,13 @@ export class SundayOpenDB {
     return stmt.all();
   }
 
+  /** Qualifying-pool spot samples since `sinceSec` (unix), oldest first. Feeds the 30-minute TWAP. */
+  public getDexSamples(sinceSec: number): { timestamp: number; ticker: string; dex: string; pool_id: string; spot_price: number }[] {
+    return this.db
+      .prepare('SELECT timestamp, ticker, dex, pool_id, spot_price FROM dex_snapshots WHERE timestamp >= ? AND qualifies = 1 ORDER BY timestamp')
+      .all(sinceSec) as any;
+  }
+
   public recordState(timestamp: number, label: string | null, stateJson: string): void {
     this.db
       .prepare('INSERT INTO state_snapshots (timestamp, label, state_json) VALUES (?, ?, ?)')

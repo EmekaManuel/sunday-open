@@ -17,7 +17,16 @@
     "record": "node --experimental-strip-types src/cli.ts record",
     "replay": "node --experimental-strip-types src/cli.ts replay"
   },
-  "keywords": ["aave-v4", "base", "tokenized-stocks", "liquidation", "shadow-book"],
+  "keywords": [
+    "aave-v4",
+    "base",
+    "tokenized-stocks",
+    "liquidation",
+    "shadow-book"
+  ],
   "author": "",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "viem": "^2.58.4"
+  }
 }

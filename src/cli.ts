@@ -64,7 +64,7 @@ async function main(): Promise<void> {
   const sub = args[1];
 
   if (command === 'read') {
-    const s = await buildMarketState({ refreshIndex: sub === 'positions' || sub === undefined });
+    const s = await buildMarketState({ refreshIndex: sub === 'positions' || sub === undefined, db: new SundayOpenDB() });
     printWarnings(s);
     if (sub === 'positions') return printBook(s, Number(flag(args, '--limit') || 25));
     if (sub === 'oracle') {
@@ -103,7 +103,7 @@ async function main(): Promise<void> {
     } else if (flag(args, '--gap') !== undefined) {
       scenario = { gapPct: Number(flag(args, '--gap')), ticker: flag(args, '--ticker') || 'ALL' };
     }
-    const s = await buildMarketState({ scenario });
+    const s = await buildMarketState({ scenario, db: new SundayOpenDB() });
     printWarnings(s);
     printBook(s, Number(flag(args, '--limit') || 15));
     printSimulation(s);
@@ -111,7 +111,7 @@ async function main(): Promise<void> {
   }
 
   if (command === 'margin') {
-    const s = await buildMarketState({});
+    const s = await buildMarketState({ db: new SundayOpenDB() });
     printWarnings(s);
     console.log(`${BOLD}MARGIN OF SAFETY${RESET} ${DIM}(smallest single-token drop that liquidates anyone, at current prices)${RESET}`);
     console.log('TOKEN   |   MIN GAP | BORROWER               |    HF |        DEBT | DEBT AT RISK -5% / -10% / -20%');
@@ -128,6 +128,51 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (command === 'predict') {
+    const label = flag(args, '--label') ?? 'manual';
+    const s = await buildMarketState({ db: new SundayOpenDB() });
+    printWarnings(s);
+    const { buildPrediction, hashPrediction } = await import('./prediction.ts');
+    const pred = buildPrediction(s, label);
+    const { canonical, hash } = hashPrediction(pred);
+    const out = flag(args, '--out') ?? `data/prediction_${pred.weekendId}_${label}.json`;
+    (await import('node:fs')).writeFileSync(out, canonical);
+    const total = pred.liquidatable.reduce((n, l) => n + Number(l.repayUsdcRaw), 0) / 1e6;
+    console.log(`${BOLD}PREDICTION${RESET} weekend ${pred.weekendId} (${label}) ${DIM}estimate, not a guarantee${RESET}`);
+    console.log(`  ${pred.liquidatable.length} positions liquidatable at the weekend price, repay ${usd0(total)}; ${pred.secondRound.length} more after sell pressure`);
+    for (const [t, v] of Object.entries(pred.perToken)) {
+      if (v.seizedUsdCents !== '0') console.log(`  ${t}: seized ${usd0(Number(v.seizedUsdCents) / 100)} vs 2% depth ${usd0(Number(v.depth2PctUsdCents) / 100)}`);
+    }
+    console.log(`  keccak256 ${hash}\n  canonical JSON written to ${out} (${canonical.length} bytes)`);
+    return;
+  }
+
+  if (command === 'score') {
+    const [file, evFile] = args;
+    if (!file) { console.log('usage: score <prediction.json> [liquidations.json]  (omit the second to read LiquidationCall logs since --from-block)'); return; }
+    const fs = await import('node:fs');
+    const { scorePrediction } = await import('./prediction.ts');
+    const pred = JSON.parse(fs.readFileSync(file, 'utf8'));
+    let actual;
+    if (evFile) actual = JSON.parse(fs.readFileSync(evFile, 'utf8'));
+    else {
+      const { fetchLiquidations } = await import('./readers/liquidations.ts');
+      actual = await fetchLiquidations(Number(flag(args, '--from-block')));
+    }
+    console.log(JSON.stringify(scorePrediction(pred, actual), null, 2));
+    return;
+  }
+
+  if (command === 'liquidations') {
+    const { fetchLiquidations, reserveTicker } = await import('./readers/liquidations.ts');
+    const ev = await fetchLiquidations(flag(args, '--from-block') ? Number(flag(args, '--from-block')) : undefined);
+    console.log(`${BOLD}LIQUIDATIONS${RESET} ${ev.length} LiquidationCall events on the MAG7 Spoke`);
+    for (const e of ev.slice(-Number(flag(args, '--limit') || 20))) {
+      console.log(`${e.block}  ${short(e.user)}  repaid ${usd0(Number(e.debtAmountRestoredRaw) / 1e6).padStart(10)}  seized ${(Number(e.collateralAmountRemovedRaw) / 1e8).toFixed(4)} ${reserveTicker(e.collateralReserveId) ?? '#' + e.collateralReserveId}`);
+    }
+    return;
+  }
+
   if (command === 'record') {
     await runRecorderCycle(new SundayOpenDB(), flag(args, '--label') ?? null);
     return;
@@ -138,6 +183,9 @@ async function main(): Promise<void> {
   simulate [--gap -3.5] [--ticker NVDAc]      reopening simulation (optionally a hypothetical gap)
   replay <scenario>                           apply a stress scenario to the real book
   margin                                      smallest drop per token that liquidates anyone
+  predict [--label saturday-noon-et]          build the forecast, print its keccak256 hash, write the canonical JSON
+  score <prediction.json> [events.json]       hits, misses, false alarms vs real liquidations
+  liquidations [--from-block N]               real LiquidationCall events on the Spoke
   record [--label saturday-noon-et]           one recorder cycle into SQLite
 `);
 }

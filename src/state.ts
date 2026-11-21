@@ -6,6 +6,8 @@ import { fetchBorrowerPositions, fetchSpokeSnapshot } from './readers/positions.
 import { computeShadowPrices, runSundayOpenSimulation } from './engine/shadow.ts';
 import { computeMarginOfSafety, type MarginOfSafety } from './engine/margin.ts';
 import { MAG7_TOKENS } from './config.ts';
+import { computeTwaps } from './engine/twap.ts';
+import type { SundayOpenDB } from './db.ts';
 import type {
   BorrowerPosition,
   DexPoolDepth,
@@ -69,7 +71,7 @@ export function applyScenario(fridayPrices: Record<string, number>, scenario: Sc
  * real Spoke positions, and the reopening simulation. Chainlink and the Spoke are required; perps, the
  * Coinbase API and DEX pools degrade gracefully and are reported in `warnings`.
  */
-export async function buildMarketState(opts: { scenario?: Scenario; refreshIndex?: boolean } = {}): Promise<MarketState> {
+export async function buildMarketState(opts: { scenario?: Scenario; refreshIndex?: boolean; db?: SundayOpenDB } = {}): Promise<MarketState> {
   const warnings: string[] = [];
   const oracles = await fetchOracleFeeds();
   const fridayPrices = Object.fromEntries(Object.entries(oracles).map(([k, v]) => [k, v.price]));
@@ -84,7 +86,13 @@ export async function buildMarketState(opts: { scenario?: Scenario; refreshIndex
     : {};
   if (!Object.keys(multipliers).length) warnings.push('Hyperliquid perps unavailable: no token multipliers');
 
-  const dexSummary = summariseDex(dexPools);
+  const nowSec = Math.floor(Date.now() / 1000);
+  let twaps = {};
+  if (opts.db) {
+    try { twaps = computeTwaps(opts.db.getDexSamples(nowSec - 1800), dexPools, nowSec); }
+    catch (e) { warnings.push(`TWAP unavailable (using spot): ${(e as Error).message}`); }
+  }
+  const dexSummary = summariseDex(dexPools, twaps);
   const shadowPrices = computeShadowPrices({
     fridayPrices,
     dexData: dexSummary.signals,

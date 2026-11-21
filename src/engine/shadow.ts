@@ -9,12 +9,12 @@ import type {
 
 /**
  * Computes Shadow Prices across all Mag-7 tokens by taking the median of
- * qualifying Aerodrome / Uniswap v4 pool spot prices and Hyperliquid perp mark x multiplier.
+ * qualifying Aerodrome / Uniswap v4 pool prices (30-minute TWAP where recorded history allows, else spot) and Hyperliquid perp mark x multiplier.
  * Sources that are unavailable are omitted (never defaulted); with no signal the shadow price equals the Friday price.
  */
 export function computeShadowPrices(params: {
   fridayPrices: Record<string, number>;
-  dexData: Record<string, { aeroSpot?: number; uniSpot?: number }>;
+  dexData: Record<string, { aeroSpot?: number; uniSpot?: number; aeroBasis?: 'twap30m' | 'spot'; uniBasis?: 'twap30m' | 'spot' }>;
   perpData: Record<string, number>; // effective perp price
 }): Record<string, ShadowPriceResult> {
   const result: Record<string, ShadowPriceResult> = {};
@@ -51,6 +51,9 @@ export function computeShadowPrices(params: {
         hyperliquidPerp: perp,
       },
       disagreementFlag,
+      sourceCount: signals.length,
+      lowConfidence: signals.length < 2,
+      basis: { aerodrome: dex.aeroBasis, uniswapV4: dex.uniBasis },
     };
   }
 
@@ -152,6 +155,7 @@ export function runSundayOpenSimulation(
   return {
     totalPositionsEvaluated: positions.length,
     liquidatableCount: liquidatablePositions.length,
+    liquidations: liquidatablePositions,
     totalDebtLiquidatableUSDC,
     totalRepayRequiredUSDC,
     seizedByToken,

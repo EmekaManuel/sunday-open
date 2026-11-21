@@ -7,7 +7,7 @@ import { buildMarketState, serializeState } from './state.ts';
  */
 export async function runRecorderCycle(db: SundayOpenDB, label: string | null = null): Promise<void> {
   const timestamp = Math.floor(Date.now() / 1000);
-  const state = await buildMarketState({ refreshIndex: true });
+  const state = await buildMarketState({ refreshIndex: true, db });
 
   for (const [ticker, o] of Object.entries(state.oracles)) {
     db.recordOracle({

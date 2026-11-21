@@ -24,7 +24,7 @@ function refreshLive(): Promise<void> {
   if (inflight) return inflight; // one refresh at a time; callers share it
   inflight = (async () => {
     try {
-      live = await buildMarketState({ refreshIndex: true });
+      live = await buildMarketState({ refreshIndex: true, db });
       lastError = null;
     } catch (e) {
       lastError = (e as Error).message;

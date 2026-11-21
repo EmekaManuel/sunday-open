@@ -1,3 +1,4 @@
+import { twapKey, type Twap } from '../engine/twap.ts';
 import { API_ENDPOINTS, CONTRACT_ADDRESSES, MAG7_TOKENS } from '../config.ts';
 import { JsonRpcClient } from '../rpc.ts';
 import { updateV4PoolRegistry, type V4Pool } from './dexPools.ts';
@@ -195,19 +196,30 @@ export async function fetchDexPools(opts: { refreshRegistry?: boolean } = {}): P
 }
 
 /**
- * One signal per DEX per token: the qualifying pool with the greatest measured depth.
- * Also returns total qualifying depth (what a liquidator could actually sell into).
+ * One signal per DEX per token: the qualifying pool with the greatest measured depth. The signal is that pool's
+ * 30-minute TWAP when `twaps` has one, otherwise its spot (basis says which). Also returns total qualifying
+ * depth (what a liquidator could actually sell into).
  */
-export function summariseDex(pools: Record<string, DexPoolDepth[]>): {
-  signals: Record<string, { aeroSpot?: number; uniSpot?: number }>;
+export function summariseDex(
+  pools: Record<string, DexPoolDepth[]>,
+  twaps: Record<string, Twap> = {}
+): {
+  signals: Record<string, { aeroSpot?: number; uniSpot?: number; aeroBasis?: 'twap30m' | 'spot'; uniBasis?: 'twap30m' | 'spot' }>;
   depth2Pct: Record<string, number>;
 } {
-  const signals: Record<string, { aeroSpot?: number; uniSpot?: number }> = {};
+  const signals: Record<string, { aeroSpot?: number; uniSpot?: number; aeroBasis?: 'twap30m' | 'spot'; uniBasis?: 'twap30m' | 'spot' }> = {};
   const depth2Pct: Record<string, number> = {};
   for (const [ticker, list] of Object.entries(pools)) {
     const q = list.filter((p) => p.qualifies);
     const best = (dex: DexPoolDepth['dex']) => q.filter((p) => p.dex === dex).sort((a, b) => b.depth2PercentUSDC - a.depth2PercentUSDC)[0];
-    signals[ticker] = { aeroSpot: best('Aerodrome')?.spotPrice, uniSpot: best('Uniswap_v4')?.spotPrice };
+    const pick = (p?: DexPoolDepth): { price?: number; basis?: 'twap30m' | 'spot' } => {
+      if (!p) return {};
+      const t = twaps[twapKey(p)];
+      return t ? { price: t.price, basis: 'twap30m' } : { price: p.spotPrice, basis: 'spot' };
+    };
+    const a = pick(best('Aerodrome'));
+    const u = pick(best('Uniswap_v4'));
+    signals[ticker] = { aeroSpot: a.price, uniSpot: u.price, aeroBasis: a.basis, uniBasis: u.basis };
     depth2Pct[ticker] = q.reduce((s, p) => s + p.depth2PercentUSDC, 0);
   }
   return { signals, depth2Pct };
