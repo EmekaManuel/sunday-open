@@ -124,7 +124,18 @@ async function main(): Promise<void> {
   }
 
   if (command === 'backtest') {
-    console.log('The on-chain backtest is not implemented yet. The previous version used hardcoded prices and was removed.');
+    const { existsSync, readFileSync } = await import('node:fs');
+    if (args.includes('--run') || !existsSync('data/backtest_results.json')) {
+      const { runBacktest } = await import('./backtest/run.ts');
+      await runBacktest();
+    }
+    const d = JSON.parse(readFileSync('data/backtest_results.json', 'utf8'));
+    console.log(`${BOLD}BACKTEST${RESET} ${DIM}${d.label}; single-block spot prices, not TWAPs${RESET}`);
+    console.log('FREEZE      | BORROWERS |      DEBT | REAL LIQ (6h after reopen) | SAT NOON: pred/hit/miss | SUN 18:00: pred/hit/miss | SMALLEST DROP (SUN) | DEBT AT RISK -5% / -10%');
+    for (const w of d.results) {
+      const [sat, sun] = w.slots;
+      console.log(`${w.freeze.slice(0, 10)}  | ${String(sun.borrowers).padStart(9)} | ${usd0(sun.totalDebtUSDC).padStart(9)} | ${String(w.actualInWindow.length).padStart(26)} | ${`${sat.predicted}/${sat.hits}/${sat.misses}`.padStart(23)} | ${`${sun.predicted}/${sun.hits}/${sun.misses}`.padStart(24)} | ${(sun.smallestGapPct === null ? '-' : sun.smallestGapPct.toFixed(1) + '%').padStart(19)} | ${usd0(sun.debtAtRisk5)} / ${usd0(sun.debtAtRisk10)}`);
+    }
     return;
   }
 
@@ -186,6 +197,7 @@ async function main(): Promise<void> {
   predict [--label saturday-noon-et]          build the forecast, print its keccak256 hash, write the canonical JSON
   score <prediction.json> [events.json]       hits, misses, false alarms vs real liquidations
   liquidations [--from-block N]               real LiquidationCall events on the Spoke
+  backtest [--run]                            retroactive replay of past weekends vs real liquidations
   record [--label saturday-noon-et]           one recorder cycle into SQLite
 `);
 }

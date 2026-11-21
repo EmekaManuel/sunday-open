@@ -70,7 +70,8 @@ let cache: SpokeSnapshot | null = null;
 /** Price (USD) the Spoke's own oracle returns per reserve right now. */
 export async function fetchSpokeOraclePrices(
   rpc = new JsonRpcClient(),
-  blockTag: string = 'latest'
+  blockTag: string = 'latest',
+  allowMissing = false // historical blocks: a reserve listed later has no price yet
 ): Promise<Record<string, number>> {
   const res = await rpc.multicall(
     TICKERS.map((t) => ({ to: ORACLE, data: (SEL.getReservePrice + w(t.reserveId)) as `0x${string}` })),
@@ -79,15 +80,19 @@ export async function fetchSpokeOraclePrices(
   );
   const out: Record<string, number> = {};
   TICKERS.forEach((t, i) => {
-    if (res[i] === null) throw new Error(`oracle price unavailable for ${t.ticker}`);
+    if (res[i] === null) {
+      if (allowMissing) return;
+      throw new Error(`oracle price unavailable for ${t.ticker}`);
+    }
     out[t.ticker] = Number(BigInt(res[i]!)) / 1e8;
   });
   return out;
 }
 
 /** Everything position-related that does not depend on price. Cached briefly. */
-export async function fetchSpokeSnapshot(opts: { refreshIndex?: boolean; force?: boolean } = {}): Promise<SpokeSnapshot> {
-  if (!opts.force && cache && Date.now() - cache.fetchedAt < SNAPSHOT_TTL_MS) return cache;
+export async function fetchSpokeSnapshot(opts: { refreshIndex?: boolean; force?: boolean; block?: number } = {}): Promise<SpokeSnapshot> {
+  // `block` reads the book as it was at a past block (archive node); such snapshots bypass the cache.
+  if (opts.block === undefined && !opts.force && cache && Date.now() - cache.fetchedAt < SNAPSHOT_TTL_MS) return cache;
 
   const rpc = new JsonRpcClient(API_ENDPOINTS.BASE_BULK_RPC, [API_ENDPOINTS.BASE_RPC]);
   let idx = loadSpokeIndex();
@@ -99,7 +104,7 @@ export async function fetchSpokeSnapshot(opts: { refreshIndex?: boolean; force?:
       indexWarning = `Spoke event index refresh failed (${(e as Error).message}); borrowers new since block ${idx.lastBlock} may be missing`;
     }
   }
-  const block = await rpc.getBlockNumber();
+  const block = opts.block !== undefined ? BigInt(opts.block) : await rpc.getBlockNumber();
   const blockTag = '0x' + block.toString(16); // pin every read to one block for consistency
   const cands = idx.addresses as `0x${string}`[];
 
@@ -204,8 +209,9 @@ export async function fetchSpokeSnapshot(opts: { refreshIndex?: boolean; force?:
     });
   }
 
-  cache = { block, fetchedAt: Date.now(), candidates: cands.length, dustExcluded, indexWarning, users };
-  return cache;
+  const snap = { block, fetchedAt: Date.now(), candidates: cands.length, dustExcluded, indexWarning, users };
+  if (opts.block === undefined) cache = snap;
+  return snap;
 }
 
 /**

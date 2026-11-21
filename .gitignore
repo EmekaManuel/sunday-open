@@ -16,3 +16,5 @@ data/publisher_state.json
 data/predictions/
 data/recorder.log
 data/recorder.pid
+data/liquidations.json
+data/backtest.log

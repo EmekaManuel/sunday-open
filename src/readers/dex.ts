@@ -57,13 +57,15 @@ function qualify(feePips: number | 'dynamic', depth: number): { qualifies: boole
   return { qualifies: true };
 }
 
-async function readUniswapV4(rpc: InstanceType<typeof JsonRpcClient>, pools: V4Pool[]): Promise<DexPoolDepth[]> {
+async function readUniswapV4(rpc: InstanceType<typeof JsonRpcClient>, pools: V4Pool[], blockTag = 'latest'): Promise<DexPoolDepth[]> {
   const live = pools;
   const st = await rpc.multicall(
     live.flatMap((p) => [
       { to: STATE_VIEW, data: (SEL.getSlot0 + p.poolId.slice(2)) as `0x${string}` },
       { to: STATE_VIEW, data: (SEL.getLiquidity + p.poolId.slice(2)) as `0x${string}` },
-    ])
+    ]),
+    400,
+    blockTag
   );
 
   const active: { pool: V4Pool; spot: number; sqrtP: number }[] = [];
@@ -97,7 +99,7 @@ async function readUniswapV4(rpc: InstanceType<typeof JsonRpcClient>, pools: V4P
       return { to: V4_QUOTER, data: data as `0x${string}` };
     })
   );
-  const q = quoteCalls.length ? await rpc.batchCall(quoteCalls, { gas: 30_000_000, batchSize: LADDER_USD.length, concurrency: 4 }) : [];
+  const q = quoteCalls.length ? await rpc.batchCall(quoteCalls, { gas: 30_000_000, batchSize: LADDER_USD.length, concurrency: 4, blockTag }) : [];
 
   return active.map(({ pool, spot }, pi) => {
     const dec = MAG7_TOKENS[pool.ticker].decimals;
@@ -127,13 +129,15 @@ async function readUniswapV4(rpc: InstanceType<typeof JsonRpcClient>, pools: V4P
   });
 }
 
-async function readAerodromeV2(rpc: InstanceType<typeof JsonRpcClient>): Promise<DexPoolDepth[]> {
+async function readAerodromeV2(rpc: InstanceType<typeof JsonRpcClient>, blockTag = 'latest'): Promise<DexPoolDepth[]> {
   const tokens = Object.values(MAG7_TOKENS);
   const pools = await rpc.multicall(
     tokens.map((t) => ({
       to: AERO_V2_FACTORY,
       data: (SEL.getPool + a32(t.address) + a32(CONTRACT_ADDRESSES.USDC) + w(0)) as `0x${string}`, // volatile
-    }))
+    })),
+    400,
+    blockTag
   );
   const found = tokens
     .map((t, i) => ({ t, pool: pools[i] ? ('0x' + pools[i]!.slice(26)) as `0x${string}` : null }))
@@ -145,7 +149,9 @@ async function readAerodromeV2(rpc: InstanceType<typeof JsonRpcClient>): Promise
       { to: pool, data: SEL.getReserves as `0x${string}` },
       { to: pool, data: SEL.token0 as `0x${string}` },
       { to: AERO_V2_FACTORY, data: (SEL.getFee + a32(pool) + w(0)) as `0x${string}` },
-    ])
+    ]),
+    400,
+    blockTag
   );
   const out: DexPoolDepth[] = [];
   found.forEach(({ t, pool }, i) => {
@@ -183,11 +189,11 @@ async function readAerodromeV2(rpc: InstanceType<typeof JsonRpcClient>): Promise
  * Every Aerodrome v2 and Uniswap v4 pool with liquidity for each token, with measured spot and 2% depth.
  * Pools that fail the quality rules are included but flagged `qualifies: false` with the reason.
  */
-export async function fetchDexPools(opts: { refreshRegistry?: boolean } = {}): Promise<Record<string, DexPoolDepth[]>> {
+export async function fetchDexPools(opts: { refreshRegistry?: boolean; blockTag?: string } = {}): Promise<Record<string, DexPoolDepth[]>> {
   const rpc = new JsonRpcClient(API_ENDPOINTS.BASE_BULK_RPC, [API_ENDPOINTS.BASE_RPC]);
   const registry = opts.refreshRegistry === false ? [] : await updateV4PoolRegistry();
   const pools = registry.length ? registry : (await import('./dexPools.ts')).loadRegistryPools();
-  const [v4, aero] = await Promise.all([readUniswapV4(rpc, pools), readAerodromeV2(rpc)]);
+  const [v4, aero] = await Promise.all([readUniswapV4(rpc, pools, opts.blockTag), readAerodromeV2(rpc, opts.blockTag)]);
   const result: Record<string, DexPoolDepth[]> = {};
   for (const t of Object.keys(MAG7_TOKENS)) result[t] = [];
   for (const p of [...v4, ...aero]) result[p.ticker].push(p);
