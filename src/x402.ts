@@ -2,6 +2,7 @@ import express from 'express';
 import { paymentMiddleware, x402ResourceServer } from '@x402/express';
 import { ExactEvmScheme } from '@x402/evm/exact/server';
 import { HTTPFacilitatorClient } from '@x402/core/server';
+import { createFacilitatorConfig } from '@coinbase/x402';
 import { existsSync, readFileSync } from 'node:fs';
 import { buildPrediction, hashPrediction } from './prediction.ts';
 import { commitSchedule } from './publisher.ts';
@@ -79,7 +80,12 @@ export function forecastPayload(state: MarketState): unknown {
 
 export function createX402App(cfg: X402Config, getState: () => Promise<MarketState>): express.Express {
   const app = express();
-  const facilitator = new HTTPFacilitatorClient({ url: cfg.facilitatorUrl });
+  // Base mainnet needs Coinbase's (CDP) facilitator, authenticated with a CDP API key. The public x402.org one is testnet only.
+  const cdpId = process.env.CDP_API_KEY_ID || process.env.COINBASE_API_KEY;
+  const cdpSecret = process.env.CDP_API_KEY_SECRET || process.env.COINBASE_SECRET;
+  const mainnet = cfg.network === 'eip155:8453';
+  if (mainnet && (!cdpId || !cdpSecret)) throw new Error('x402 on Base mainnet needs CDP_API_KEY_ID and CDP_API_KEY_SECRET (or COINBASE_API_KEY and COINBASE_SECRET)');
+  const facilitator = new HTTPFacilitatorClient(mainnet ? createFacilitatorConfig(cdpId!, cdpSecret!) : { url: cfg.facilitatorUrl });
   const server = new x402ResourceServer(facilitator).register(cfg.network, new ExactEvmScheme());
   const accepts = (price: string) => [{ scheme: 'exact' as const, price, network: cfg.network, payTo: cfg.payTo }];
 
