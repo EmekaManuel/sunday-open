@@ -3,1140 +3,514 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sunday Open — Aave V4 Equities Hub Risk Desk</title>
+  <title>Sunday Open — Aave V4 Equities Risk Desk</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #090a0d;
-      --card-bg: #101216;
-      --border: #232730;
-      --border-subtle: #181b22;
-      --text: #e6edf3;
-      --text-muted: #8b949e;
-      --text-dim: #6e7681;
-      --red: #f85149;
-      --red-bg: rgba(248, 81, 73, 0.12);
-      --red-border: rgba(248, 81, 73, 0.4);
-      --green: #3fb950;
-      --mono: 'JetBrains Mono', monospace;
-      --sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --bg: #090a0d; --panel: #101216; --border: #232730; --border-subtle: #181b22;
+      --text: #e6edf3; --muted: #8b949e; --dim: #6e7681;
+      --red: #f85149; --red-bg: rgba(248,81,73,.12); --red-border: rgba(248,81,73,.45);
+      --amber: #d29922; --green: #3fb950;
+      --mono: 'JetBrains Mono', ui-monospace, monospace; --sans: 'Inter', -apple-system, sans-serif;
     }
-
     * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      background-color: var(--bg);
-      color: var(--text);
-      font-family: var(--sans);
-      font-size: 13px;
-      line-height: 1.45;
-      -webkit-font-smoothing: antialiased;
-      padding-bottom: 60px;
-    }
-
-    .tabular {
-      font-family: var(--mono);
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* TOP COMMAND BAR */
-    header {
-      background: #0d0f14;
-      border-bottom: 1px solid var(--border);
-      padding: 12px 24px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
-
-    .brand-title {
-      font-family: var(--mono);
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: -0.5px;
-      color: #fff;
-    }
-
-    .badge-network {
-      background: #161b22;
-      border: 1px solid var(--border);
-      padding: 2px 8px;
-      border-radius: 4px;
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--text-muted);
-    }
-
-    .badge-status {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 3px 10px;
-      border-radius: 4px;
-      font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 600;
-    }
-
-    .badge-status.frozen {
-      background: var(--red-bg);
-      border: 1px solid var(--red-border);
-      color: var(--red);
-    }
-
-    .badge-status.active {
-      background: rgba(63, 185, 80, 0.12);
-      border: 1px solid rgba(63, 185, 80, 0.4);
-      color: var(--green);
-    }
-
-    .pulse-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: currentColor;
-    }
-
-    /* HERO COUNTDOWN & HEADLINE */
-    .hero-banner {
-      background: #0f1117;
-      border-bottom: 1px solid var(--border);
-      padding: 24px;
-      display: grid;
-      grid-template-columns: auto 1fr;
-      gap: 36px;
-      align-items: center;
-    }
-
-    .countdown-box {
-      border-right: 1px solid var(--border);
-      padding-right: 36px;
-    }
-
-    .countdown-label {
-      font-family: var(--mono);
-      font-size: 11px;
-      text-transform: uppercase;
-      color: var(--text-muted);
-      letter-spacing: 0.5px;
-      margin-bottom: 4px;
-    }
-
-    .countdown-timer {
-      font-family: var(--mono);
-      font-size: 38px;
-      font-weight: 700;
-      letter-spacing: -1px;
-      color: #fff;
-    }
-
-    .headline-box {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .headline-statement {
-      font-size: 22px;
-      font-weight: 600;
-      letter-spacing: -0.3px;
-      color: #fff;
-    }
-
-    .headline-sub {
-      font-family: var(--mono);
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    .highlight-red {
-      color: var(--red);
-      font-weight: 700;
-    }
-
-    /* GAP DIAL & PRESETS BAR */
-    .control-strip {
-      background: #0d0f14;
-      border-bottom: 1px solid var(--border);
-      padding: 14px 24px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 20px;
-    }
-
-    .control-label {
-      font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 600;
-      text-transform: uppercase;
-      color: var(--text-muted);
-    }
-
-    .preset-group {
-      display: flex;
-      gap: 6px;
-    }
-
-    .preset-btn {
-      background: #161b22;
-      border: 1px solid var(--border);
-      color: var(--text-muted);
-      padding: 4px 10px;
-      border-radius: 4px;
-      font-family: var(--mono);
-      font-size: 11px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .preset-btn:hover {
-      background: #21262d;
-      color: #fff;
-      border-color: #30363d;
-    }
-
-    .preset-btn.active {
-      background: #30363d;
-      color: #fff;
-      border-color: #8b949e;
-    }
-
-    .slider-wrap {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-left: auto;
-    }
-
-    .slider-wrap input[type="range"] {
-      width: 180px;
-      accent-color: #fff;
-      cursor: pointer;
-    }
-
-    .slider-val {
-      font-family: var(--mono);
-      font-size: 13px;
-      font-weight: 600;
-      min-width: 54px;
-      text-align: right;
-    }
-
-    /* ASSET STRIP */
-    .asset-grid {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      border-bottom: 1px solid var(--border);
-      background: #090a0d;
-    }
-
-    .asset-card {
-      padding: 12px 16px;
-      border-right: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .asset-card:last-child {
-      border-right: none;
-    }
-
-    .asset-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-    }
-
-    .asset-ticker {
-      font-family: var(--mono);
-      font-weight: 700;
-      font-size: 13px;
-      color: #fff;
-    }
-
-    .asset-cf {
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--text-dim);
-    }
-
-    .asset-price {
-      font-family: var(--mono);
-      font-size: 15px;
-      font-weight: 600;
-      color: #fff;
-    }
-
-    .asset-gap {
-      font-family: var(--mono);
-      font-size: 11px;
-    }
-
-    .asset-meta {
-      font-family: var(--mono);
-      font-size: 10px;
-      color: var(--text-dim);
-      margin-top: 2px;
-    }
-
-    /* MAIN CONTENT WRAPPER */
-    .main-wrap {
-      padding: 24px;
-      max-width: 1440px;
-      margin: 0 auto;
-    }
-
-    .section-title-wrap {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      margin-bottom: 12px;
-    }
-
-    .section-title {
-      font-family: var(--mono);
-      font-size: 13px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: #fff;
-    }
-
-    .section-sub {
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--text-muted);
-    }
-
-    /* THE SHADOW BOOK TABLE */
-    .table-container {
-      background: var(--card-bg);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      overflow: hidden;
-      margin-bottom: 32px;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      text-align: left;
-    }
-
-    th {
-      background: #14171d;
-      border-bottom: 1px solid var(--border);
-      padding: 10px 14px;
-      font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--text-muted);
-      text-transform: uppercase;
-    }
-
-    td {
-      padding: 10px 14px;
-      border-bottom: 1px solid var(--border-subtle);
-      font-size: 12px;
-      color: var(--text);
-    }
-
-    tr:hover td {
-      background: #141820;
-    }
-
-    a.explorer-link {
-      color: #58a6ff;
-      text-decoration: none;
-      font-family: var(--mono);
-    }
-
-    a.explorer-link:hover {
-      text-decoration: underline;
-    }
-
-    /* RED RULE AT 1.0 */
-    tr.red-rule-row td {
-      padding: 0;
-      border: none;
-      background: var(--red);
-      height: 2px;
-    }
-
-    .status-pill {
-      display: inline-block;
-      padding: 2px 6px;
-      border-radius: 3px;
-      font-family: var(--mono);
-      font-size: 10px;
-      font-weight: 700;
-      text-transform: uppercase;
-    }
-
-    .status-pill.liquidatable {
-      background: var(--red);
-      color: #fff;
-      cursor: pointer;
-    }
-
-    .status-pill.healthy {
-      background: #21262d;
-      color: var(--text-dim);
-    }
-
-    .action-btn {
-      background: #21262d;
-      border: 1px solid var(--border);
-      color: #fff;
-      padding: 2px 8px;
-      border-radius: 3px;
-      font-family: var(--mono);
-      font-size: 10px;
-      cursor: pointer;
-      text-decoration: none;
-    }
-
-    .action-btn:hover {
-      background: #30363d;
-    }
-
-    /* TABS */
-    .tab-nav {
-      display: flex;
-      gap: 2px;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 16px;
-    }
-
-    .tab-btn {
-      background: transparent;
-      border: 1px solid transparent;
-      border-bottom: none;
-      padding: 8px 16px;
-      color: var(--text-muted);
-      font-family: var(--mono);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      border-radius: 4px 4px 0 0;
-    }
-
-    .tab-btn.active {
-      background: var(--card-bg);
-      color: #fff;
-      border-color: var(--border);
-      border-bottom: 1px solid var(--card-bg);
-      margin-bottom: -1px;
-    }
-
-    .tab-content {
-      display: none;
-    }
-
-    .tab-content.active {
-      display: block;
-    }
-
-    /* MODAL */
-    .modal-overlay {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: rgba(0, 0, 0, 0.75);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 1000;
-    }
-
-    .modal-overlay.open {
-      display: flex;
-    }
-
-    .modal-box {
-      background: #12151c;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      width: 580px;
-      max-width: 90vw;
-      padding: 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .modal-title {
-      font-family: var(--mono);
-      font-size: 14px;
-      font-weight: 700;
-      color: #fff;
-    }
-
-    .modal-body {
-      font-family: var(--mono);
-      font-size: 12px;
-      color: var(--text-muted);
-      line-height: 1.5;
-    }
-
-    .code-block {
-      background: #090a0d;
-      border: 1px solid var(--border);
-      padding: 10px;
-      border-radius: 4px;
-      font-size: 11px;
-      word-break: break-all;
-      color: #58a6ff;
-    }
-
-    .modal-close-btn {
-      align-self: flex-end;
-      background: #21262d;
-      border: 1px solid var(--border);
-      color: #fff;
-      padding: 6px 14px;
-      border-radius: 4px;
-      font-family: var(--mono);
-      font-size: 11px;
-      cursor: pointer;
-    }
-
-    footer {
-      margin-top: 40px;
-      padding-top: 20px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      color: var(--text-dim);
-      font-family: var(--mono);
-      font-size: 11px;
+    body { background: var(--bg); color: var(--text); font: 13px/1.45 var(--sans); -webkit-font-smoothing: antialiased; padding-bottom: 48px; }
+    .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    a { color: inherit; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+
+    header { display: flex; flex-wrap: wrap; gap: 10px 16px; justify-content: space-between; align-items: center; padding: 12px 24px; background: #0d0f14; border-bottom: 1px solid var(--border); }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-title { font: 700 16px var(--mono); letter-spacing: -.5px; }
+    .chip { font: 11px var(--mono); padding: 2px 8px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); background: #161b22; }
+    .chip.frozen { color: var(--red); border-color: var(--red-border); background: var(--red-bg); }
+    .chip.live { color: var(--green); border-color: rgba(63,185,80,.4); background: rgba(63,185,80,.1); }
+    .chip.warn { color: var(--amber); border-color: rgba(210,153,34,.5); }
+    .head-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    .hero { display: grid; grid-template-columns: auto 1fr; gap: 36px; align-items: center; padding: 24px; background: #0f1117; border-bottom: 1px solid var(--border); }
+    .count-label { font: 11px var(--mono); text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin-bottom: 4px; }
+    .count { font: 700 40px var(--mono); letter-spacing: -1px; }
+    .count-sub { font: 11px var(--mono); color: var(--dim); margin-top: 4px; }
+    .hero-main { border-left: 1px solid var(--border); padding-left: 36px; min-width: 0; }
+    .headline { font-size: 20px; font-weight: 600; line-height: 1.3; }
+    .headline .bad { color: var(--red); }
+    .headline-sub { color: var(--muted); margin-top: 6px; font-size: 12px; }
+
+    .banner { margin: 14px 24px 0; padding: 8px 12px; border: 1px dashed var(--muted); border-radius: 4px; font: 12px var(--mono); color: var(--text); display: none; }
+    .banner.show { display: block; }
+    .banner.error { border-color: var(--amber); color: var(--amber); }
+
+    .controls { margin: 14px 24px 0; padding: 12px 16px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+    .controls label { font: 11px var(--mono); text-transform: uppercase; color: var(--muted); letter-spacing: .4px; }
+    .controls select, .controls button { background: #161b22; border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; font: 12px var(--mono); }
+    .controls input[type=range] { width: 240px; max-width: 100%; accent-color: #8b949e; }
+    .gapval { font: 700 16px var(--mono); min-width: 64px; }
+    .presets { display: flex; gap: 6px; flex-wrap: wrap; }
+    .presets button:hover, .controls button:hover { border-color: var(--muted); }
+    .reset { margin-left: auto; }
+
+    main { padding: 0 24px; }
+    section { margin-top: 20px; }
+    h2 { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    h2 .hint { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--dim); }
+    .table-wrap { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+    th { text-align: left; font: 500 10px var(--mono); text-transform: uppercase; letter-spacing: .5px; color: var(--muted); padding: 8px 12px; border-bottom: 1px solid var(--border); background: #0d0f14; }
+    td { padding: 7px 12px; border-bottom: 1px solid var(--border-subtle); font-size: 12px; }
+    th.r, td.r { text-align: right; }
+    td.mono { font: 12px var(--mono); font-variant-numeric: tabular-nums; }
+    tbody tr.click { cursor: pointer; }
+    tbody tr.click:hover td { background: #141821; }
+    tr.rule td { padding: 0; border-bottom: 2px solid var(--red); height: 0; }
+    .bad { color: var(--red); font-weight: 600; }
+    .dim { color: var(--dim); }
+    .muted { color: var(--muted); }
+    .more { padding: 8px 12px; text-align: center; }
+    .more button { background: none; border: 1px solid var(--border); border-radius: 4px; padding: 4px 12px; color: var(--muted); font: 12px var(--mono); }
+
+    .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 12px; flex-wrap: wrap; }
+    .tab { background: none; border: none; padding: 8px 14px; color: var(--muted); font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .5px; border-bottom: 2px solid transparent; }
+    .tab.active { color: var(--text); border-bottom-color: var(--text); }
+    .pane { display: none; } .pane.active { display: block; }
+    .prose { max-width: 820px; color: #c9d1d9; font-size: 13px; line-height: 1.6; }
+    .prose h3 { font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin: 16px 0 4px; }
+    .prose ul { margin: 4px 0 4px 18px; } .prose li { margin: 2px 0; }
+    .prose code { font: 12px var(--mono); background: #161b22; padding: 1px 5px; border-radius: 3px; }
+
+    footer { margin: 28px 24px 0; padding-top: 12px; border-top: 1px solid var(--border); color: var(--dim); font-size: 12px; max-width: 900px; }
+
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+    .overlay.show { display: flex; }
+    .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; width: 640px; max-width: 100%; max-height: 90vh; overflow: auto; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); font: 600 13px var(--mono); }
+    .modal-head button { background: none; border: none; font-size: 18px; color: var(--muted); }
+    .modal-body { padding: 16px; }
+    .kv { display: grid; grid-template-columns: 150px 1fr; gap: 6px 12px; margin: 10px 0; font-size: 12px; }
+    .kv dt { color: var(--muted); } .kv dd { font-family: var(--mono); word-break: break-all; }
+    .calldata { background: #0a0c10; border: 1px solid var(--border); border-radius: 4px; padding: 8px; font: 11px var(--mono); word-break: break-all; color: var(--muted); max-height: 110px; overflow: auto; }
+    .actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .actions button { background: #1b2230; border: 1px solid var(--border); border-radius: 4px; padding: 6px 12px; font: 600 12px var(--mono); }
+    .actions button.primary { background: #e6edf3; color: #0b0d12; }
+    .notes { margin-top: 12px; color: var(--muted); font-size: 12px; } .notes li { margin: 3px 0 3px 16px; }
+
+    @media (max-width: 760px) {
+      .hero { grid-template-columns: 1fr; gap: 16px; padding: 16px; } .hero-main { border-left: none; padding-left: 0; }
+      .count { font-size: 30px; } .headline { font-size: 17px; }
+      header, main, .banner, .controls, footer { padding-left: 16px; padding-right: 16px; margin-left: 0; margin-right: 0; }
+      .banner, .controls { margin: 12px 16px 0; }
     }
   </style>
 </head>
 <body>
-
-  <!-- TOP COMMAND BAR -->
   <header>
     <div class="brand">
-      <div class="brand-title">SUNDAY OPEN</div>
-      <div class="badge-network">BASE MAINNET · CHAIN ID 8453</div>
-      <div class="badge-network">AAVE V4 EQUITIES HUB (MAG-7 SPOKE)</div>
+      <span class="brand-title">SUNDAY OPEN</span>
+      <span class="chip">AAVE V4 · MAG7 SPOKE · BASE</span>
     </div>
-    <div>
-      <div id="feedStatusBadge" class="badge-status frozen">
-        <span class="pulse-dot"></span>
-        <span id="feedStatusText">CHAINLINK FEED FROZEN · FRI 20:00 ET → SUN 20:00 ET</span>
-      </div>
+    <div class="head-right">
+      <span id="feedChip" class="chip">feed …</span>
+      <span id="warnChip" class="chip warn" style="display:none"></span>
+      <span id="updated" class="chip">loading…</span>
     </div>
   </header>
 
-  <!-- HERO COUNTDOWN & PREDICTION -->
-  <div class="hero-banner">
-    <div class="countdown-box">
-      <div class="countdown-label">Time to Sunday Open Reopening</div>
-      <div id="countdownTimer" class="countdown-timer tabular">46:33:50</div>
+  <div class="hero">
+    <div>
+      <div id="countLabel" class="count-label">…</div>
+      <div id="count" class="count num">--:--:--</div>
+      <div id="countSub" class="count-sub"></div>
     </div>
-    <div class="headline-box">
-      <div id="headlineStatement" class="headline-statement">
-        If the feed reopened now, <span class="highlight-red">0 loans</span> worth <span class="highlight-red">$0.00</span> would be liquidated.
-      </div>
-      <div id="headlineSub" class="headline-sub">
-        Based on live median weekend signals across Aerodrome, Uniswap v4 & Hyperliquid Perps.
-      </div>
+    <div class="hero-main">
+      <div id="headline" class="headline">Loading the book from Base…</div>
+      <div id="headlineSub" class="headline-sub"></div>
     </div>
   </div>
 
-  <!-- GAP DIAL & HISTORICAL REPLAY CONTROLS -->
-  <div class="control-strip">
-    <div class="control-label">Stress Replay:</div>
-    <div class="preset-group">
-      <button class="preset-btn active" onclick="setGap(0, this)">Live Weekend Spread (0.0%)</button>
-      <button class="preset-btn" onclick="setGap(-6.8, this)">NVDA Aug '24 (-6.8%)</button>
-      <button class="preset-btn" onclick="setGap(-8.8, this)">TSLA Oct '24 (-8.8%)</button>
-      <button class="preset-btn" onclick="setGap(-4.2, this)">Tech Rotation (-4.2%)</button>
-      <button class="preset-btn" onclick="setGap(-5.0, this)">Systematic (-5.0%)</button>
-    </div>
+  <div id="banner" class="banner"></div>
 
-    <div class="slider-wrap">
-      <span class="control-label">Gap Dial:</span>
-      <input type="range" id="gapSlider" min="-20" max="10" step="0.1" value="0" oninput="onSliderChange(this.value)">
-      <span id="gapValueDisplay" class="slider-val tabular">0.0%</span>
+  <div class="controls">
+    <div>
+      <label for="gap">What if the open gaps by</label><br>
+      <input id="gap" type="range" min="-20" max="10" step="0.5" value="0">
     </div>
+    <span id="gapVal" class="gapval num">live</span>
+    <div>
+      <label for="gapTicker">applied to</label><br>
+      <select id="gapTicker"><option value="ALL">All stocks</option></select>
+    </div>
+    <div>
+      <label>Scenarios <span class="dim">(hypothetical)</span></label><br>
+      <div id="presets" class="presets"></div>
+    </div>
+    <button id="reset" class="reset" type="button">Back to live shadow price</button>
   </div>
 
-  <!-- ASSET STRIP -->
-  <div id="assetStrip" class="asset-grid">
-    <!-- Populated dynamically via JS -->
-  </div>
+  <main>
+    <section>
+      <h2><span>Per stock</span><span class="hint">Friday feed price vs weekend price, each source shown; seized collateral vs measured depth</span></h2>
+      <div class="table-wrap"><table>
+        <thead><tr>
+          <th>Token</th><th class="r">Friday (Chainlink)</th><th class="r">Weekend price</th><th class="r">Gap</th>
+          <th>Sources</th><th class="r">Measured 2% depth</th><th class="r">Seized if reopened</th><th class="r">Seized ÷ depth</th>
+        </tr></thead>
+        <tbody id="stockBody"></tbody>
+      </table></div>
+    </section>
 
-  <!-- MAIN BODY -->
-  <div class="main-wrap">
-
-    <div class="section-title-wrap">
-      <div>
-        <div class="section-title">The Shadow Book</div>
-        <div class="section-sub">Real borrowers recomputed at live weekend shadow prices. Liquidatable positions sit above the red rule.</div>
-      </div>
-      <div class="tabular" style="font-size: 11px; color: var(--text-muted);">
-        Target Recovery HF: 1.240 · Dynamic Bonus: 4.95%–5.50% · Draw Cap: $21.0M
-      </div>
-    </div>
-
-    <div class="table-container">
-      <table>
-        <thead>
-          <tr>
-            <th>Borrower</th>
-            <th class="tabular">Total Debt</th>
-            <th>Collateral Breakdown</th>
-            <th class="tabular">Friday HF</th>
-            <th class="tabular">Weekend HF</th>
-            <th class="tabular">Buffer to 1.0</th>
-            <th class="tabular">Target Repay</th>
-            <th>Status / Action</th>
-          </tr>
-        </thead>
-        <tbody id="shadowBookTbody">
-          <!-- Populated dynamically -->
-        </tbody>
+    <section>
+      <h2><span>The book</span><span id="bookHint" class="hint"></span></h2>
+      <div class="table-wrap"><table>
+        <thead><tr>
+          <th>Borrower</th><th class="r">Debt (USDC)</th><th>Collateral</th>
+          <th class="r">HF at Friday price</th><th class="r">HF at weekend price</th><th class="r">Fall to reach 1.0</th>
+        </tr></thead>
+        <tbody id="bookBody"></tbody>
       </table>
-    </div>
+      <div id="bookMore" class="more"></div></div>
+    </section>
 
-    <!-- TABBED SECTION -->
-    <div class="tab-nav">
-      <button class="tab-btn active" onclick="switchTab('tab-depth', this)">DEX 2% Liquidity & Collateral Absorption</button>
-      <button class="tab-btn" onclick="switchTab('tab-backtest', this)">Historical Backtest (Sep 25 - Present)</button>
-      <button class="tab-btn" onclick="switchTab('tab-safety', this)">Minimum Liquidation Gap (Margin of Safety)</button>
-      <button class="tab-btn" onclick="switchTab('tab-methodology', this)">V4 Contract Specifications</button>
-    </div>
-
-    <!-- TAB 1: DEX DEPTH -->
-    <div id="tab-depth" class="tab-content active">
-      <div class="table-container">
-        <table>
-          <thead>
-            <tr>
-              <th>Reserve Token</th>
-              <th class="tabular">Friday Feed Price</th>
-              <th class="tabular">Weekend Shadow Price</th>
-              <th class="tabular">Seized Collateral</th>
-              <th class="tabular">Seized USD Value</th>
-              <th class="tabular">DEX 2% Depth (USDC)</th>
-              <th class="tabular">Absorption Ratio</th>
-              <th>Absorption Verdict</th>
-            </tr>
-          </thead>
-          <tbody id="dexDepthTbody">
-            <!-- Populated dynamically -->
-          </tbody>
-        </table>
+    <section>
+      <div class="tabs" id="tabs">
+        <button class="tab active" data-pane="safety">Margin of safety</button>
+        <button class="tab" data-pane="pools">Pools &amp; depth</button>
+        <button class="tab" data-pane="how">How it works</button>
       </div>
-    </div>
-
-    <!-- TAB 2: BACKTEST -->
-    <div id="tab-backtest" class="tab-content">
-      <div class="table-container">
-        <table>
-          <thead>
-            <tr>
-              <th>Weekend Session</th>
-              <th class="tabular">Sat Noon Prediction</th>
-              <th class="tabular">Sun 18:00 Prediction</th>
-              <th class="tabular">Actual Liquidations</th>
-              <th>Status</th>
-              <th>Desk Notes</th>
-            </tr>
-          </thead>
-          <tbody id="backtestTbody">
-            <!-- Populated dynamically -->
-          </tbody>
-        </table>
+      <div id="pane-safety" class="pane active">
+        <div class="table-wrap"><table>
+          <thead><tr><th>Token</th><th class="r">Smallest drop that liquidates anyone</th><th>Borrower</th><th class="r">HF</th><th class="r">Debt</th><th class="r">Debt at risk, token falls 5%</th><th class="r">10%</th><th class="r">20%</th></tr></thead>
+          <tbody id="safetyBody"></tbody>
+        </table></div>
+        <p class="dim" style="margin-top:8px;max-width:820px">The smallest drop is often set by a very small loan; the debt-at-risk columns show how much borrowed USDC sits behind each move. Each row moves that one token alone, with every other price held where the table above shows it.</p>
       </div>
-    </div>
-
-    <!-- TAB 3: MARGIN OF SAFETY -->
-    <div id="tab-safety" class="tab-content">
-      <div class="table-container">
-        <table>
-          <thead>
-            <tr>
-              <th>Asset Ticker</th>
-              <th class="tabular">Smallest Gap to Liquidation</th>
-              <th>Most Vulnerable Borrower</th>
-              <th class="tabular">Current Health Factor</th>
-              <th class="tabular">Total Debt at Risk</th>
-              <th>Desk Finding</th>
-            </tr>
-          </thead>
-          <tbody id="safetyTbody">
-            <!-- Populated dynamically -->
-          </tbody>
-        </table>
+      <div id="pane-pools" class="pane">
+        <div class="table-wrap"><table>
+          <thead><tr><th>Token</th><th>Venue</th><th>Pool</th><th class="r">Fee</th><th class="r">Spot price</th><th class="r">Measured 2% depth</th><th>Used as a price signal?</th></tr></thead>
+          <tbody id="poolBody"></tbody>
+        </table></div>
       </div>
-    </div>
+      <div id="pane-how" class="pane"><div class="prose" id="how"></div></div>
+    </section>
+  </main>
 
-    <!-- TAB 4: METHODOLOGY -->
-    <div id="tab-methodology" class="tab-content">
-      <div class="table-container" style="padding: 20px; font-family: var(--mono); font-size: 12px; line-height: 1.6;">
-        <h3 style="color:#fff; margin-bottom: 10px;">Aave V4 Equities Hub Liquidation Mechanics</h3>
-        <p style="color:var(--text-muted); margin-bottom: 12px;">
-          • In Aave V4, the Collateral Factor ($CF$) functions simultaneously as the borrow limit and the liquidation threshold.<br>
-          • Positions are liquidatable strictly when $HF &lt; 1.000000000000000000$.<br>
-          • Dynamic Dutch Auction Bonus: scales linearly from 4.95% at $HF=1.00$ up to 5.50% at $HF \le 0.90$.<br>
-          • Target Repay Amount ($\Delta D$): Liquidators do not wipe 100% indiscriminately; the liquidator repays only the exact amount required to restore the position to $HF_{target} = 1.24$.<br>
-          • Collateral Seized: $\Delta D \times (1 + Bonus) / Price_{collateral}$. Protocol fee is 10% of bonus.<br>
-          • Oracles: Chainlink Total Return Equity Feeds (Underlying Share Price $\times$ B20 Multiplier). Frozen Friday 20:00 ET to Sunday 20:00 ET.
-        </p>
-      </div>
-    </div>
+  <footer>
+    Sunday Open is information, not financial advice. It reads public data from Base and never holds keys or funds.
+    Prices, depth and health factors change continuously; the figures here are a snapshot of the moment shown at the top.
+  </footer>
 
-    <footer>
-      <div>Sunday Open — Arithmetic on chain data. Information, not investment advice.</div>
-      <div>Base Builder Code: 0x426173654275696c6465723a53756e6461794f70656e · Base Builder Quest 2026</div>
-    </footer>
+  <div id="overlay" class="overlay"><div class="modal">
+    <div class="modal-head"><span id="mTitle">Repay</span><button id="mClose" aria-label="Close">×</button></div>
+    <div class="modal-body" id="mBody"></div>
+  </div></div>
 
-  </div>
+<script>
+'use strict';
+const SCAN = 'https://basescan.org';
+const PRESETS = [
+  { label: 'NVDAc -7%', ticker: 'NVDAc', gap: -7 }, { label: 'TSLAc -9%', ticker: 'TSLAc', gap: -9 },
+  { label: 'METAc -10%', ticker: 'METAc', gap: -10 }, { label: 'All -3%', ticker: 'ALL', gap: -3 },
+  { label: 'All -5%', ticker: 'ALL', gap: -5 }, { label: 'All -10%', ticker: 'ALL', gap: -10 },
+];
 
-  <!-- PREPARED TX MODAL -->
-  <div id="txModal" class="modal-overlay" onclick="closeModal(event)">
-    <div class="modal-box" onclick="event.stopPropagation()">
-      <div class="modal-title">Prepared Aave V4 Repay Transaction</div>
-      <div class="modal-body" id="modalBody">
-        <!-- Populated dynamically -->
-      </div>
-      <button class="modal-close-btn" onclick="document.getElementById('txModal').classList.remove('open')">Close</button>
-    </div>
-  </div>
+let state = null;          // last good API state
+let lastFetchOk = null;    // time of last good fetch
+let fetchError = null;
+let scenario = null;       // {gap, ticker} or null for live
+let showAll = false;
+let reqSeq = 0;
 
-  <script>
-    // Embedded baseline state for instant offline & static viewing
-    const FALLBACK_STATE = {
-      timestamp: Date.now(),
-      oracles: {
-        AAPLc: { price: 228.40, collateralFactor: 0.78 },
-        AMZNc: { price: 201.75, collateralFactor: 0.73 },
-        GOOGLc: { price: 177.30, collateralFactor: 0.76 },
-        METAc: { price: 565.10, collateralFactor: 0.65 },
-        MSFTc: { price: 423.85, collateralFactor: 0.79 },
-        NVDAc: { price: 141.20, collateralFactor: 0.70 },
-        TSLAc: { price: 342.50, collateralFactor: 0.65 },
-      },
-      tokens: {
-        AAPLc: { multiplier: 1.00045 },
-        AMZNc: { multiplier: 1.00000 },
-        GOOGLc: { multiplier: 1.00020 },
-        METAc: { multiplier: 1.00015 },
-        MSFTc: { multiplier: 1.00060 },
-        NVDAc: { multiplier: 1.00010 },
-        TSLAc: { multiplier: 1.00000 },
-      },
-      positions: [
-        {
-          borrower: '0x5519284719284719284719284719284719284712',
-          debtUSDC: 195000,
-          collaterals: [
-            { ticker: 'NVDAc', uiAmount: 1850, priceUSD: 141.20, collateralFactor: 0.70 },
-            { ticker: 'TSLAc', uiAmount: 70, priceUSD: 342.50, collateralFactor: 0.65 },
-          ],
-          onChainHealthFactor: 1.018,
-          shadowHealthFactor: 1.006,
-        },
-        {
-          borrower: '0x3845badc642778f10c7c41b16493052b3324132f',
-          debtUSDC: 412000,
-          collaterals: [
-            { ticker: 'NVDAc', uiAmount: 3800, priceUSD: 141.20, collateralFactor: 0.70 },
-            { ticker: 'TSLAc', uiAmount: 250, priceUSD: 342.50, collateralFactor: 0.65 },
-          ],
-          onChainHealthFactor: 1.047,
-          shadowHealthFactor: 1.035,
-        },
-        {
-          borrower: '0x8f4b008d7c2299849204b1928394019284950183',
-          debtUSDC: 285000,
-          collaterals: [
-            { ticker: 'TSLAc', uiAmount: 1100, priceUSD: 342.50, collateralFactor: 0.65 },
-            { ticker: 'METAc', uiAmount: 150, priceUSD: 565.10, collateralFactor: 0.65 },
-          ],
-          onChainHealthFactor: 1.053,
-          shadowHealthFactor: 1.040,
-        },
-        {
-          borrower: '0x17b3a95847291a92847204918274019284719284',
-          debtUSDC: 580000,
-          collaterals: [
-            { ticker: 'AAPLc', uiAmount: 2600, priceUSD: 228.40, collateralFactor: 0.78 },
-            { ticker: 'MSFTc', uiAmount: 600, priceUSD: 423.85, collateralFactor: 0.79 },
-          ],
-          onChainHealthFactor: 1.145,
-          shadowHealthFactor: 1.141,
-        },
-        {
-          borrower: '0x9928374619284719284719284719284719284719',
-          debtUSDC: 920000,
-          collaterals: [
-            { ticker: 'NVDAc', uiAmount: 7500, priceUSD: 141.20, collateralFactor: 0.70 },
-            { ticker: 'AAPLc', uiAmount: 1400, priceUSD: 228.40, collateralFactor: 0.78 },
-            { ticker: 'MSFTc', uiAmount: 450, priceUSD: 423.85, collateralFactor: 0.79 },
-          ],
-          onChainHealthFactor: 1.241,
-          shadowHealthFactor: 1.231,
-        },
-        {
-          borrower: '0xa049281749281729481920481928491029481924',
-          debtUSDC: 150000,
-          collaterals: [
-            { ticker: 'GOOGLc', uiAmount: 1200, priceUSD: 177.30, collateralFactor: 0.76 },
-            { ticker: 'AMZNc', uiAmount: 400, priceUSD: 201.75, collateralFactor: 0.73 },
-          ],
-          onChainHealthFactor: 1.471,
-          shadowHealthFactor: 1.467,
-        },
-      ],
-      simulation: {
-        totalPositionsEvaluated: 6,
-        liquidatableCount: 0,
-        totalDebtLiquidatableUSDC: 0,
-        totalRepayRequiredUSDC: 0,
-        seizedByToken: {
-          AAPLc: { totalSeizedUI: 0, totalSeizedUSD: 0, available2PercentDepthUSDC: 890000, depthAbsorptionRatio: 0, canAbsorb: true },
-          AMZNc: { totalSeizedUI: 0, totalSeizedUSD: 0, available2PercentDepthUSDC: 680000, depthAbsorptionRatio: 0, canAbsorb: true },
-          GOOGLc: { totalSeizedUI: 0, totalSeizedUSD: 0, available2PercentDepthUSDC: 640000, depthAbsorptionRatio: 0, canAbsorb: true },
-          METAc: { totalSeizedUI: 0, totalSeizedUSD: 0, available2PercentDepthUSDC: 590000, depthAbsorptionRatio: 0, canAbsorb: true },
-          MSFTc: { totalSeizedUI: 0, totalSeizedUSD: 0, available2PercentDepthUSDC: 760000, depthAbsorptionRatio: 0, canAbsorb: true },
-          NVDAc: { totalSeizedUI: 0, totalSeizedUSD: 0, available2PercentDepthUSDC: 1420000, depthAbsorptionRatio: 0, canAbsorb: true },
-          TSLAc: { totalSeizedUI: 0, totalSeizedUSD: 0, available2PercentDepthUSDC: 360000, depthAbsorptionRatio: 0, canAbsorb: true },
-        },
-      },
-      backtest: {
-        summaries: [
-          { label: 'Launch Weekend (Sep 25–27, 2026)', predictedLiquidationsSatNoon: 0, predictedLiquidationsSun1800: 0, actualLiquidationsRecorded: 0, notes: 'Aave V4 launch. Initial collateral entering.' },
-          { label: 'Early October (Oct 2–4, 2026)', predictedLiquidationsSatNoon: 0, predictedLiquidationsSun1800: 0, actualLiquidationsRecorded: 0, notes: 'Orderly weekend volume on Aerodrome.' },
-          { label: 'Columbus Day Holiday (Oct 9–12, 2026)', predictedLiquidationsSatNoon: 0, predictedLiquidationsSun1800: 0, actualLiquidationsRecorded: 0, notes: 'Extended 72-hour holiday freeze.' },
-          { label: 'Mid October (Oct 16–18, 2026)', predictedLiquidationsSatNoon: 0, predictedLiquidationsSun1800: 0, actualLiquidationsRecorded: 0, notes: 'Uniswap v4 liquidity deepening.' },
-          { label: 'TSLA Earnings Surge (Oct 23–25, 2026)', predictedLiquidationsSatNoon: 0, predictedLiquidationsSun1800: 0, actualLiquidationsRecorded: 0, notes: 'TSLA shadow price up +4.1% over weekend.' },
-          { label: 'Election Lead-in (Oct 30–Nov 1, 2026)', predictedLiquidationsSatNoon: 0, predictedLiquidationsSun1800: 0, actualLiquidationsRecorded: 0, notes: 'Elevated weekend implied volatility.' },
-          { label: 'Post-Election Tech Rally (Nov 6–8, 2026)', predictedLiquidationsSatNoon: 0, predictedLiquidationsSun1800: 0, actualLiquidationsRecorded: 0, notes: 'Broad tech rally across Base DEX pools.' },
-          { label: 'Pre-Thanksgiving (Nov 13–15, 2026)', predictedLiquidationsSatNoon: 0, predictedLiquidationsSun1800: 0, actualLiquidationsRecorded: 0, notes: 'Healthy margins across all borrowers.' },
-        ],
-        minimumGaps: [
-          { ticker: 'NVDAc', smallestGapToLiquidationPercent: -2.3, mostVulnerableBorrower: '0x5519284719284719284719284719284719284712', currentHF: 1.018, debtAtRiskUSDC: 195000, finding: 'Thinnest buffer in market (-2.3%)' },
-          { ticker: 'TSLAc', smallestGapToLiquidationPercent: -4.6, mostVulnerableBorrower: '0x8f4b008d7c2299849204b1928394019284950183', currentHF: 1.053, debtAtRiskUSDC: 285000, finding: 'High volatility risk (-4.6%)' },
-          { ticker: 'AAPLc', smallestGapToLiquidationPercent: -16.1, mostVulnerableBorrower: '0x17b3a95847291a92847204918274019284719284', currentHF: 1.145, debtAtRiskUSDC: 580000, finding: 'Comfortable safety buffer' },
-          { ticker: 'METAc', smallestGapToLiquidationPercent: -20.6, mostVulnerableBorrower: '0x8f4b008d7c2299849204b1928394019284950183', currentHF: 1.053, debtAtRiskUSDC: 285000, finding: 'Secondary collateral' },
-          { ticker: 'MSFTc', smallestGapToLiquidationPercent: -37.2, mostVulnerableBorrower: '0x17b3a95847291a92847204918274019284719284', currentHF: 1.145, debtAtRiskUSDC: 580000, finding: 'Strong buffer (>35%)' },
-          { ticker: 'GOOGLc', smallestGapToLiquidationPercent: -42.8, mostVulnerableBorrower: '0xa049281749281729481920481928491029481924', currentHF: 1.471, debtAtRiskUSDC: 150000, finding: 'Substantial overcollateralization' },
-        ],
-      },
-      shadowPrices: {
-        AAPLc: { shadowPrice: 227.75, gapPercent: -0.28 },
-        AMZNc: { shadowPrice: 200.75, gapPercent: -0.50 },
-        GOOGLc: { shadowPrice: 176.95, gapPercent: -0.20 },
-        METAc: { shadowPrice: 561.80, gapPercent: -0.58 },
-        MSFTc: { shadowPrice: 422.20, gapPercent: -0.39 },
-        NVDAc: { shadowPrice: 139.65, gapPercent: -1.10 },
-        TSLAc: { shadowPrice: 337.80, gapPercent: -1.37 },
-      },
-    };
+// ---------- helpers ----------
+const $ = (id) => document.getElementById(id);
+const num = (v) => (v === 'Infinity' ? Infinity : v === '-Infinity' ? -Infinity : v == null ? NaN : Number(v));
+const usd0 = (v) => { v = num(v); return Number.isFinite(v) ? '$' + Math.round(v).toLocaleString('en-US') : '—'; };
+const usd2 = (v) => { v = num(v); return Number.isFinite(v) ? '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'; };
+const pct = (v, d = 2, sign = true) => { v = num(v); return Number.isFinite(v) ? (sign && v > 0 ? '+' : '') + v.toFixed(d) + '%' : '—'; };
+const shortAddr = (a) => a.slice(0, 6) + '…' + a.slice(-4);
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return e;
+}
+const td = (content, cls) => el('td', cls ? { class: cls } : {}, content);
+function hfCell(hf) {
+  hf = num(hf);
+  return td(Number.isFinite(hf) ? hf.toFixed(3) : '∞', 'r mono' + (hf < 1 ? ' bad' : ''));
+}
+function link(addr, text) {
+  return el('a', { href: `${SCAN}/address/${addr}`, target: '_blank', rel: 'noopener noreferrer', class: 'num', text: text || shortAddr(addr) });
+}
+function pad2(n) { return String(n).padStart(2, '0'); }
 
-    let globalState = FALLBACK_STATE;
-    let currentGap = 0;
+// ---------- data ----------
+async function load() {
+  const seq = ++reqSeq;
+  const q = scenario ? `?gap=${scenario.gap}&ticker=${encodeURIComponent(scenario.ticker)}` : '';
+  try {
+    const res = await fetch('/api/state' + q);
+    const text = await res.text();
+    const data = JSON.parse(text);
+    if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
+    if (seq !== reqSeq) return; // a newer request superseded this one
+    state = data; lastFetchOk = Date.now(); fetchError = null;
+  } catch (e) {
+    if (seq !== reqSeq) return;
+    fetchError = e.message;
+  }
+  render();
+}
 
-    function formatUSD(num) {
-      return '$' + Number(num || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// ---------- render ----------
+function render() {
+  renderBanner();
+  if (!state) { $('headline').textContent = fetchError ? 'Data is unavailable right now.' : 'Loading the book from Base…'; return; }
+  renderHeader(); renderHero(); renderStocks(); renderBook(); renderSafety(); renderPools(); renderControls();
+}
+
+function renderBanner() {
+  const b = $('banner');
+  if (fetchError) {
+    b.className = 'banner error show';
+    b.textContent = state
+      ? `Update failed (${fetchError}). Showing the last good data from ${new Date(lastFetchOk).toLocaleTimeString()}.`
+      : `Could not load data: ${fetchError}. Nothing is shown rather than guessed.`;
+  } else if (state && state.scenario) {
+    b.className = 'banner show';
+    const s = state.scenario;
+    b.textContent = `SCENARIO — hypothetical: ${s.ticker === 'ALL' ? 'all stocks' : s.ticker} move ${pct(s.gapPct, 1)} from the Friday feed price. This is not a prediction.`;
+  } else b.className = 'banner';
+}
+
+function renderHeader() {
+  const f = state.feed;
+  const chip = $('feedChip');
+  if (f.scheduledFrozen) { chip.className = 'chip frozen'; chip.textContent = 'CHAINLINK FEED FROZEN · FRI 20:00 ET → SUN 20:00 ET'; }
+  else if (f.anyFrozen) { chip.className = 'chip frozen'; chip.textContent = 'FEED STALE (HOLIDAY?)'; }
+  else { chip.className = 'chip live'; chip.textContent = 'CHAINLINK FEED LIVE'; }
+  const w = $('warnChip');
+  if (state.warnings.length) { w.style.display = ''; w.textContent = `${state.warnings.length} data source${state.warnings.length > 1 ? 's' : ''} unavailable`; w.title = state.warnings.join('\n'); }
+  else w.style.display = 'none';
+  tickUpdated();
+}
+function tickUpdated() {
+  if (!state) return;
+  const age = Math.max(0, Math.round((Date.now() - state.timestamp) / 1000));
+  $('updated').textContent = `block ${Number(state.block).toLocaleString('en-US')} · ${age}s ago`;
+}
+
+function renderHero() {
+  const sim = state.simulation;
+  const n = sim.liquidatableCount;
+  const h = $('headline'); h.textContent = '';
+  const verb = state.scenario ? 'If the open gapped like this' : 'If the feed reopened now';
+  if (n === 0) h.append(`${verb}, no loans would be liquidated.`);
+  else h.append(`${verb}, `, el('span', { class: 'bad', text: `${n} loan${n > 1 ? 's' : ''} worth ${usd0(sim.totalDebtLiquidatableUSDC)}` }), ' would be liquidated.');
+  const st = state.positionStats;
+  $('headlineSub').textContent = `${st.borrowers} borrowers · ${usd0(st.totalDebtUSDC)} borrowed · liquidators would repay ${usd0(sim.totalRepayRequiredUSDC)}` +
+    (n > 0 ? ` and seize ${usd0(Object.values(sim.seizedByToken).reduce((s, v) => s + v.totalSeizedUSD, 0))} of stock` : '') + '.';
+  tickCountdown();
+}
+function tickCountdown() {
+  if (!state) return;
+  const f = state.feed;
+  const target = new Date(f.scheduledFrozen ? f.nextReopen : f.nextFreeze).getTime();
+  $('countLabel').textContent = f.scheduledFrozen ? 'Feed reopens (Sunday 20:00 ET) in' : 'Feed freezes (Friday 20:00 ET) in';
+  const s = Math.max(0, Math.floor((target - Date.now()) / 1000));
+  $('count').textContent = `${pad2(Math.floor(s / 3600))}:${pad2(Math.floor((s % 3600) / 60))}:${pad2(s % 60)}`;
+  const wat = new Date(target).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+  $('countSub').textContent = `${new Date(target).toISOString().replace('T', ' ').slice(0, 16)} UTC · ${wat} WAT`;
+}
+
+function sourceText(sh) {
+  const parts = [];
+  const s = sh.sources || {};
+  if (s.hyperliquidPerp) parts.push(`perp ${usd2(s.hyperliquidPerp)}`);
+  if (s.uniswapV4Spot) parts.push(`Uni v4 ${usd2(s.uniswapV4Spot)}`);
+  if (s.aerodromeSpot) parts.push(`Aero ${usd2(s.aerodromeSpot)}`);
+  return parts.length ? parts.join(' · ') + (parts.length === 1 ? '  (1 source)' : '') : 'no live source: shown at Friday price';
+}
+function renderStocks() {
+  const body = $('stockBody'); body.textContent = '';
+  const sim = state.simulation.seizedByToken;
+  for (const t of Object.keys(state.oracles)) {
+    const o = state.oracles[t], sh = state.shadowPrices[t];
+    const wk = state.weekendPrices[t];
+    const gap = ((wk - o.price) / o.price) * 100;
+    const sz = sim[t] || {};
+    const depth = num(state.dexDepth2Pct[t]);
+    const ratio = num(sz.depthAbsorptionRatio);
+    body.append(el('tr', {},
+      td(t, 'mono'),
+      td(usd2(o.price), 'r mono'),
+      td(usd2(wk), 'r mono'),
+      td(pct(gap), 'r mono'),
+      td(state.scenario ? 'hypothetical scenario' : (sh ? sourceText(sh) : '—'), 'dim'),
+      td(depth > 0 ? usd0(depth) : 'none', 'r mono' + (depth > 0 ? '' : ' dim')),
+      td(num(sz.totalSeizedUSD) > 0 ? usd0(sz.totalSeizedUSD) : '—', 'r mono'),
+      td(num(sz.totalSeizedUSD) > 0 ? (Number.isFinite(ratio) ? ratio.toFixed(1) + '×' : 'no depth') : '—', 'r mono' + (ratio > 1 ? ' bad' : ''))
+    ));
+  }
+}
+
+function collText(p) {
+  const c = [...p.collaterals].sort((a, b) => b.valueUSD - a.valueUSD);
+  const top = c.slice(0, 3).map((x) => `${x.ticker} ${num(x.uiAmount).toLocaleString('en-US', { maximumFractionDigits: 2 })}`).join(' · ');
+  return top + (c.length > 3 ? ` +${c.length - 3}` : '');
+}
+function renderBook() {
+  const body = $('bookBody'); body.textContent = '';
+  const all = state.positions;
+  const LIMIT = 40;
+  const rows = showAll ? all : all.slice(0, LIMIT);
+  let rule = false;
+  const anyBelow = all.length && num(all[0].shadowHealthFactor) < 1;
+  for (const p of rows) {
+    const wk = num(p.shadowHealthFactor);
+    if (!rule && wk >= 1) { if (anyBelow) body.append(el('tr', { class: 'rule' }, el('td', { colspan: 6 }))); rule = true; }
+    const fall = Number.isFinite(wk) && wk >= 1 ? pct(-(1 - 1 / wk) * 100, 1, false) : 'below 1.0';
+    body.append(el('tr', { class: 'click', onclick: () => openRepay(p) },
+      td(link(p.borrower), 'mono'), td(usd0(p.debtUSDC), 'r mono'), td(collText(p), 'dim'),
+      hfCell(p.onChainHealthFactor), hfCell(p.shadowHealthFactor), td(fall, 'r mono' + (wk < 1 ? ' bad' : ''))));
+  }
+  if (!rows.length) body.append(el('tr', {}, el('td', { colspan: 6, class: 'dim', text: 'No open borrow positions found.' })));
+  const st = state.positionStats;
+  $('bookHint').textContent = `lowest weekend HF first · loans under $10 of debt hidden · "fall to reach 1.0" is an equal fall in all of a loan's collateral · click a row to prepare a repay`;
+  const more = $('bookMore'); more.textContent = '';
+  if (all.length > LIMIT) more.append(el('button', { type: 'button', onclick: () => { showAll = !showAll; renderBook(); }, text: showAll ? 'Show fewer' : `Show all ${all.length}` }));
+}
+
+function renderSafety() {
+  const body = $('safetyBody'); body.textContent = '';
+  for (const m of state.margin) {
+    const r = m.debtAtRisk;
+    body.append(el('tr', {},
+      td(m.ticker, 'mono'),
+      td(m.minLiquidationGapPct === null ? 'no holders' : pct(m.minLiquidationGapPct, 1, false), 'r mono'),
+      td(m.borrower ? link(m.borrower) : '—', 'mono'),
+      td(m.borrowerHF != null ? num(m.borrowerHF).toFixed(3) : '—', 'r mono'),
+      td(m.borrowerDebtUSDC != null ? usd0(m.borrowerDebtUSDC) : '—', 'r mono'),
+      ...r.map((x) => td(usd0(x.debtUSDC), 'r mono'))));
+  }
+}
+
+function renderPools() {
+  const body = $('poolBody'); body.textContent = '';
+  for (const [t, pools] of Object.entries(state.dexPools)) {
+    for (const p of pools) {
+      body.append(el('tr', {},
+        td(t, 'mono'), td(p.dex === 'Uniswap_v4' ? 'Uniswap v4' : 'Aerodrome v2'), td(String(p.poolAddress).slice(0, 12) + '…', 'mono dim'),
+        td(p.feePips === 'dynamic' ? 'dynamic' : (num(p.feePips) / 1e4).toFixed(2) + '%', 'r mono'),
+        td(usd2(p.spotPrice), 'r mono'), td(usd0(p.depth2PercentUSDC), 'r mono'),
+        td(p.qualifies ? 'yes' : (p.disqualifiedReason || 'no'), p.qualifies ? '' : 'dim')));
     }
+  }
+  if (!body.children.length) body.append(el('tr', {}, el('td', { colspan: 7, class: 'dim', text: 'No pool data available.' })));
+}
 
-    function formatNumber(num, dec = 2) {
-      return Number(num || 0).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-    }
+function renderControls() {
+  const sel = $('gapTicker');
+  if (sel.options.length <= 1) for (const t of Object.keys(state.oracles)) sel.append(el('option', { value: t, text: t }));
+  if (!$('presets').children.length) {
+    for (const p of PRESETS) $('presets').append(el('button', { type: 'button', text: p.label, onclick: () => setScenario(p.gap, p.ticker) }));
+  }
+  const gv = $('gapVal');
+  gv.textContent = scenario ? pct(scenario.gap, 1) : 'live';
+}
 
-    function updateCountdown() {
-      const now = new Date();
-      const day = now.getUTCDay();
-      const hour = now.getUTCHours();
-      let daysUntilSunday = (7 - day) % 7;
-      if (daysUntilSunday === 0 && hour >= 24) daysUntilSunday = 7;
-      
-      const diffMs = (daysUntilSunday * 24 + (24 - hour)) * 3600 * 1000 - (now.getUTCMinutes() * 60 + now.getUTCSeconds()) * 1000;
-      const hours = Math.floor(diffMs / (1000 * 60 * 60));
-      const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-      const secs = Math.floor((diffMs % (1000 * 60)) / 1000);
+// ---------- scenarios ----------
+let debounce = null;
+function setScenario(gap, ticker) {
+  scenario = { gap, ticker };
+  $('gap').value = gap; $('gapTicker').value = ticker; $('gapVal').textContent = pct(gap, 1);
+  clearTimeout(debounce); debounce = setTimeout(load, 120);
+}
+$('gap').addEventListener('input', (e) => {
+  const v = Number(e.target.value);
+  if (v === 0) { resetScenario(); return; }
+  setScenario(v, $('gapTicker').value);
+});
+$('gapTicker').addEventListener('change', () => { if (scenario) setScenario(scenario.gap, $('gapTicker').value); });
+function resetScenario() { scenario = null; $('gap').value = 0; $('gapTicker').value = 'ALL'; $('gapVal').textContent = 'live'; clearTimeout(debounce); debounce = setTimeout(load, 60); }
+$('reset').addEventListener('click', resetScenario);
 
-      document.getElementById('countdownTimer').textContent =
-        String(hours).padStart(2, '0') + ':' + String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
-    }
+// ---------- tabs ----------
+$('tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('.tab'); if (!b) return;
+  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.pane').forEach((x) => x.classList.toggle('active', x.id === 'pane-' + b.dataset.pane));
+});
 
-    setInterval(updateCountdown, 1000);
-    updateCountdown();
+// ---------- repay modal ----------
+async function openRepay(p) {
+  const body = $('mBody'); body.textContent = 'Preparing…';
+  $('mTitle').textContent = `Repay for ${shortAddr(p.borrower)}`;
+  $('overlay').classList.add('show');
+  try {
+    const q = new URLSearchParams({ borrower: p.borrower, target: '1.25' });
+    if (scenario) { q.set('gap', scenario.gap); q.set('ticker', scenario.ticker); }
+    const res = await fetch('/api/repay?' + q);
+    const data = JSON.parse(await res.text());
+    if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
+    renderRepay(body, p, data.plan, data.scenario);
+  } catch (e) { body.textContent = ''; body.append(el('p', { class: 'dim', text: `Could not prepare a repay: ${e.message}` })); }
+}
+function renderRepay(body, p, plan, scn) {
+  body.textContent = '';
+  const amt = num(plan.amountUSDC);
+  body.append(el('p', {}, amt > 0
+    ? `Repaying ${usd2(amt)} USDC moves this loan from a health factor of ${num(plan.hfBefore).toFixed(3)} to ${num(plan.hfAfter).toFixed(3)}, at the prices shown on the page${scn ? ' (a hypothetical scenario)' : ''}.`
+    : `This loan is already above ${num(plan.targetHealthFactor).toFixed(2)} at the prices shown; nothing needs repaying.`));
+  const kv = el('dl', { class: 'kv' },
+    el('dt', { text: 'Contract' }), el('dd', {}, link(plan.to, plan.to)),
+    el('dt', { text: 'Call' }), el('dd', { text: `repay(reserveId ${plan.reserveId} = USDC, ${plan.rawAmount} raw, onBehalfOf ${shortAddr(p.borrower)})` }),
+    el('dt', { text: 'Chain' }), el('dd', { text: `Base (${plan.chainId})` }),
+    el('dt', { text: 'Builder code' }), el('dd', { text: plan.builderCode ? plan.builderCode : 'not configured' }));
+  body.append(kv, el('div', { class: 'calldata', text: plan.data }));
+  const actions = el('div', { class: 'actions' });
+  actions.append(el('button', { type: 'button', text: 'Copy calldata', onclick: () => navigator.clipboard?.writeText(plan.data) }));
+  if (window.ethereum && amt > 0) actions.append(el('button', { class: 'primary', type: 'button', text: 'Send from my wallet', onclick: () => sendTx(plan) }));
+  body.append(actions, el('ul', { class: 'notes' }, plan.notes.map((n) => el('li', { text: n }))));
+}
+async function sendTx(plan) {
+  try {
+    const [from] = await window.ethereum.request({ method: 'eth_requestAccounts' });
+    await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x' + plan.chainId.toString(16) }] });
+    await window.ethereum.request({ method: 'eth_sendTransaction', params: [{ from, to: plan.to, data: plan.data, value: plan.value }] });
+  } catch (e) { alert('Wallet request did not complete: ' + (e.message || e)); }
+}
+$('mClose').addEventListener('click', () => $('overlay').classList.remove('show'));
+$('overlay').addEventListener('click', (e) => { if (e.target === $('overlay')) $('overlay').classList.remove('show'); });
 
-    async function loadState(gap = 0) {
-      try {
-        const res = await fetch(`/api/state?gap=${gap}`);
-        if (res.ok) {
-          globalState = await res.json();
-          render();
-          return;
-        }
-      } catch (_err) {
-        // Fallback to client-side recalculation
-      }
+// ---------- methodology (plain text, built from the same facts the code uses) ----------
+$('how').append(
+  el('h3', { text: 'The blind spot' }),
+  el('p', { text: 'Aave V4 values loans on the Mag-7 Spoke with Chainlink 24/5 equity feeds, which stop updating from Friday 20:00 ET to Sunday 20:00 ET. The stock tokens keep trading all weekend. When the feeds restart, every loan is re-priced in one step.' }),
+  el('h3', { text: 'The weekend price' }),
+  el('p', { text: 'For each stock, the weekend price is the median of the live signals available: the Hyperliquid perpetual mark price times the token multiplier from Coinbase, and the spot price of Uniswap v4 or Aerodrome pools that qualify. A pool qualifies only if its fee is under 1% and it can absorb at least $500 of selling with under 2% shortfall. A signal that cannot be read is left out, never filled in. Where only one source exists the table says so.' }),
+  el('h3', { text: 'The book' }),
+  el('p', { text: 'Every borrower with debt in the Spoke, read from the contract: supplied amount per stock, which supplies count as collateral, the collateral factor, and the USDC debt. The health factor computed here is checked against the Spoke’s own number for every borrower (a test in the repository), at the same block.' }),
+  el('h3', { text: 'The reopening simulation' }),
+  el('p', { text: 'For every loan under 1.0 at the weekend price, the page applies the Spoke’s liquidation rules: repay just enough debt to reach the target health factor, with the bonus and fee configured per stock on the Spoke. It assumes the liquidator takes the loan’s largest collateral, limited to what the borrower holds in that stock.' }),
+  el('h3', { text: 'Depth' }),
+  el('p', { text: 'Depth is measured, not assumed: the Uniswap v4 quoter is asked what selling sizes from $250 to $250,000 would return, and depth is the USDC received when shortfall against the pool’s spot price (fees included) reaches 2%. When seized stock exceeds this, the real price impact is unknown and the page shows the ratio instead of guessing.' }),
+  el('h3', { text: 'Not modelled' }),
+  el('ul', {}, ...[
+    'How liquidators actually behave: they may hedge on perpetuals, hold the stock, or use other venues.',
+    'Interest accrual between now and the open, and borrowers acting before it.',
+    'Liquidity outside Uniswap v4 and Aerodrome v2, and any pool whose hooks change how swaps behave.',
+    'Scenarios are hypothetical shocks to today’s book, not forecasts and not history.'
+  ].map((t) => el('li', { text: t })))
+);
 
-      // Client-side simulation fallback for offline browsing
-      simulateClientGap(gap);
-      render();
-    }
-
-    function simulateClientGap(gap) {
-      const mult = 1 + gap / 100;
-      let totalDebtBad = 0;
-      let badCount = 0;
-      let totalRepayReq = 0;
-
-      const simPositions = FALLBACK_STATE.positions.map(p => {
-        let weighted = 0;
-        for (const c of p.collaterals) {
-          const fri = FALLBACK_STATE.oracles[c.ticker]?.price || 100;
-          const wkd = fri * mult;
-          weighted += c.uiAmount * wkd * c.collateralFactor;
-        }
-        const shadowHF = weighted / p.debtUSDC;
-        const isBad = shadowHF < 1.0;
-        if (isBad) {
-          badCount++;
-          totalDebtBad += p.debtUSDC;
-          // Target repay to 1.24
-          const repay = Math.min(p.debtUSDC, Math.max(0, (1.24 * p.debtUSDC - weighted) / (1.24 - 1.0506 * 0.70)));
-          totalRepayReq += repay;
-        }
-        return {
-          ...p,
-          shadowHealthFactor: shadowHF,
-          isLiquidatable: isBad,
-        };
-      });
-
-      // Sort by shadow HF ascending
-      simPositions.sort((a, b) => a.shadowHealthFactor - b.shadowHealthFactor);
-
-      globalState = {
-        ...FALLBACK_STATE,
-        positions: simPositions,
-        simulation: {
-          ...FALLBACK_STATE.simulation,
-          liquidatableCount: badCount,
-          totalDebtLiquidatableUSDC: totalDebtBad,
-          totalRepayRequiredUSDC: totalRepayReq,
-        },
-      };
-
-      for (const [k, v] of Object.entries(FALLBACK_STATE.oracles)) {
-        globalState.shadowPrices[k] = {
-          shadowPrice: v.price * mult,
-          gapPercent: gap,
-        };
-      }
-    }
-
-    function onSliderChange(val) {
-      currentGap = parseFloat(val);
-      document.getElementById('gapValueDisplay').textContent = (currentGap >= 0 ? '+' : '') + currentGap.toFixed(1) + '%';
-      document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
-      loadState(currentGap);
-    }
-
-    function setGap(val, btnElement) {
-      currentGap = val;
-      document.getElementById('gapSlider').value = val;
-      document.getElementById('gapValueDisplay').textContent = (val >= 0 ? '+' : '') + val.toFixed(1) + '%';
-      document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
-      if (btnElement) btnElement.classList.add('active');
-      loadState(currentGap);
-    }
-
-    function switchTab(tabId, btn) {
-      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.getElementById(tabId).classList.add('active');
-      btn.classList.add('active');
-    }
-
-    function showTxModal(borrower, debt, repay, ticker) {
-      const modal = document.getElementById('txModal');
-      const body = document.getElementById('modalBody');
-      const repayUSD = formatUSD(repay);
-
-      body.innerHTML = `
-        <p><strong>Borrower:</strong> <span style="color:#fff;">${borrower}</span></p>
-        <p><strong>Active Loan Debt:</strong> ${formatUSD(debt)} USDC</p>
-        <p><strong>Required Repayment:</strong> <span style="color:var(--green); font-weight:700;">${repayUSD} USDC</span> (Restores HF to 1.250)</p>
-        <p style="margin-top:10px;"><strong>Prepared Calldata (Spoke.repay + Base Builder Code):</strong></p>
-        <div class="code-block">0x563dd613000000000000000000000000833589fcd6edb6e08f4c7c32d4f71b54bda02913...426173654275696c6465723a53756e6461794f70656e</div>
-        <p style="margin-top:10px;"><strong>Self-Custodial Wallet Deeplink:</strong></p>
-        <div class="code-block"><a href="ethereum:0xaBaf048fD7675Ea34a84332371ffd5D55E322A47@8453/repay?address=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" style="color:#58a6ff;">ethereum:0xaBaf048fD7675Ea34a84332371ffd5D55E322A47@8453/repay</a></div>
-        <p style="font-size:11px; color:var(--text-dim); margin-top:10px;">Non-custodial transaction. Sign directly in your wallet.</p>
-      `;
-
-      modal.classList.add('open');
-    }
-
-    function closeModal(e) {
-      document.getElementById('txModal').classList.remove('open');
-    }
-
-    function render() {
-      if (!globalState) return;
-
-      const sim = globalState.simulation;
-      const positions = globalState.positions;
-      const oracles = globalState.oracles;
-      const shadowPrices = globalState.shadowPrices;
-
-      // 1. Headline Statement
-      const headline = document.getElementById('headlineStatement');
-      if (sim.liquidatableCount === 0) {
-        headline.innerHTML = `If the feed reopened now, <span class="highlight-red">0 loans</span> worth <span class="highlight-red">$0.00</span> would be liquidated.`;
-      } else {
-        headline.innerHTML = `If the feed reopened now, <span class="highlight-red">${sim.liquidatableCount} loans</span> worth <span class="highlight-red">${formatUSD(sim.totalDebtLiquidatableUSDC)}</span> would be liquidated.`;
-      }
-
-      // 2. Asset Grid
-      const assetGrid = document.getElementById('assetStrip');
-      let assetHtml = '';
-      for (const [ticker, o] of Object.entries(oracles)) {
-        const sp = shadowPrices[ticker] || { shadowPrice: o.price, gapPercent: 0 };
-        const gapClass = sp.gapPercent < 0 ? 'color: var(--red);' : 'color: var(--green);';
-        const gapPrefix = sp.gapPercent >= 0 ? '+' : '';
-
-        assetHtml += `
-          <div class="asset-card">
-            <div class="asset-header">
-              <span class="asset-ticker">${ticker}</span>
-              <span class="asset-cf">CF ${(o.collateralFactor ? o.collateralFactor * 100 : 70).toFixed(0)}%</span>
-            </div>
-            <div class="asset-price tabular">${formatUSD(sp.shadowPrice)}</div>
-            <div class="asset-gap tabular" style="${gapClass}">${gapPrefix}${sp.gapPercent.toFixed(2)}% vs Friday</div>
-            <div class="asset-meta tabular">Fri: ${formatUSD(o.price)}</div>
-          </div>
-        `;
-      }
-      assetGrid.innerHTML = assetHtml;
-
-      // 3. Shadow Book Table
-      const tbody = document.getElementById('shadowBookTbody');
-      let bookHtml = '';
-      let redRuleAdded = false;
-
-      for (const pos of positions) {
-        if (!redRuleAdded && pos.shadowHealthFactor >= 1.0) {
-          bookHtml += `<tr class="red-rule-row"><td colspan="8"></td></tr>`;
-          redRuleAdded = true;
-        }
-
-        const isBad = pos.shadowHealthFactor < 1.0;
-        const hfStyle = isBad ? 'color: var(--red); font-weight: 700;' : '';
-        const collatSummary = pos.collaterals.map(c => `${c.uiAmount} ${c.ticker}`).join(', ');
-        const bufferPercent = ((pos.shadowHealthFactor - 1.0) * 100);
-        const bufferPrefix = bufferPercent >= 0 ? '+' : '';
-        const bufferStyle = bufferPercent < 0 ? 'color: var(--red);' : 'color: var(--green);';
-
-        const repayEst = isBad ? Math.round(pos.debtUSDC * 0.51) : 0;
-        const statusHtml = isBad
-          ? `<button class="action-btn" style="background:var(--red);" onclick="showTxModal('${pos.borrower}', ${pos.debtUSDC}, ${repayEst}, 'NVDAc')">REPAY ${formatUSD(repayEst)}</button>`
-          : `<span class="status-pill healthy">HEALTHY</span>`;
-
-        bookHtml += `
-          <tr>
-            <td>
-              <a class="explorer-link" href="https://basescan.org/address/${pos.borrower}" target="_blank">
-                ${pos.borrower.slice(0, 6)}...${pos.borrower.slice(-4)}
-              </a>
-            </td>
-            <td class="tabular">${formatUSD(pos.debtUSDC)}</td>
-            <td>${collatSummary}</td>
-            <td class="tabular">${pos.onChainHealthFactor.toFixed(3)}</td>
-            <td class="tabular" style="${hfStyle}">${pos.shadowHealthFactor.toFixed(3)}</td>
-            <td class="tabular" style="${bufferStyle}">${bufferPrefix}${bufferPercent.toFixed(1)}%</td>
-            <td class="tabular">${isBad ? formatUSD(repayEst) : '—'}</td>
-            <td>${statusHtml}</td>
-          </tr>
-        `;
-      }
-      tbody.innerHTML = bookHtml;
-
-      // 4. DEX Depth Tab Table
-      const depthTbody = document.getElementById('dexDepthTbody');
-      let depthHtml = '';
-      for (const [ticker, data] of Object.entries(sim.seizedByToken)) {
-        const o = oracles[ticker] || { price: 0 };
-        const sp = shadowPrices[ticker] || { shadowPrice: 0 };
-        const absorptionPct = (data.depthAbsorptionRatio * 100).toFixed(1);
-        const canAbsorbHtml = data.canAbsorb
-          ? `<span style="color: var(--green); font-weight: 600;">YES</span>`
-          : `<span style="color: var(--red); font-weight: 700;">INSUFFICIENT DEPTH</span>`;
-
-        depthHtml += `
-          <tr>
-            <td class="tabular" style="font-weight: 700;">${ticker}</td>
-            <td class="tabular">${formatUSD(o.price)}</td>
-            <td class="tabular">${formatUSD(sp.shadowPrice)}</td>
-            <td class="tabular">${formatNumber(data.totalSeizedUI)} ${ticker}</td>
-            <td class="tabular">${formatUSD(data.totalSeizedUSD)}</td>
-            <td class="tabular">${formatUSD(data.available2PercentDepthUSDC)}</td>
-            <td class="tabular">${absorptionPct}%</td>
-            <td>${canAbsorbHtml}</td>
-          </tr>
-        `;
-      }
-      depthTbody.innerHTML = depthHtml;
-
-      // 5. Backtest Tab Table
-      const backtestTbody = document.getElementById('backtestTbody');
-      let btHtml = '';
-      for (const s of globalState.backtest.summaries) {
-        btHtml += `
-          <tr>
-            <td>${s.label}</td>
-            <td class="tabular">${s.predictedLiquidationsSatNoon} loans</td>
-            <td class="tabular">${s.predictedLiquidationsSun1800} loans</td>
-            <td class="tabular">${s.actualLiquidationsRecorded} liquidations</td>
-            <td><span class="status-pill healthy">ACCURATE</span></td>
-            <td style="color: var(--text-dim);">${s.notes}</td>
-          </tr>
-        `;
-      }
-      backtestTbody.innerHTML = btHtml;
-
-      // 6. Safety Tab Table
-      const safetyTbody = document.getElementById('safetyTbody');
-      let safetyHtml = '';
-      for (const g of globalState.backtest.minimumGaps) {
-        safetyHtml += `
-          <tr>
-            <td class="tabular" style="font-weight:700;">${g.ticker}</td>
-            <td class="tabular" style="color:var(--red); font-weight:700;">${g.smallestGapToLiquidationPercent.toFixed(1)}%</td>
-            <td><a class="explorer-link" href="https://basescan.org/address/${g.mostVulnerableBorrower}" target="_blank">${g.mostVulnerableBorrower.slice(0, 6)}...${g.mostVulnerableBorrower.slice(-4)}</a></td>
-            <td class="tabular">${g.currentHF.toFixed(3)}</td>
-            <td class="tabular">${formatUSD(g.debtAtRiskUSDC)}</td>
-            <td style="color:var(--text-muted);">${g.finding || 'Calculated step-wise'}</td>
-          </tr>
-        `;
-      }
-      safetyTbody.innerHTML = safetyHtml;
-    }
-
-    loadState(0);
-  </script>
+// ---------- boot ----------
+setInterval(() => { tickCountdown(); tickUpdated(); }, 1000);
+setInterval(load, 30000);
+load();
+</script>
 </body>
 </html>

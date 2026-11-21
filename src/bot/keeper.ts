@@ -11,7 +11,6 @@
  */
 
 import { CONTRACT_ADDRESSES } from '../config.ts';
-import { BASE_BUILDER_CODE } from './telegram.ts';
 import type { BorrowerPosition } from '../types.ts';
 
 export interface KeeperRule {

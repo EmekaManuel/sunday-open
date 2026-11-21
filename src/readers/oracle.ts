@@ -3,8 +3,11 @@ import { JsonRpcClient } from '../rpc.ts';
 import type { OracleFeedData } from '../types.ts';
 
 const LATEST_ROUND_DATA = '0xfeaf968c';
-/** A feed that has not updated for this long is treated as frozen even outside the scheduled window (e.g. US holidays). */
-const STALE_AFTER_SECONDS = Number(process.env.FEED_STALE_AFTER_SECONDS || 2 * 3600);
+/**
+ * A feed that has not updated for this long is treated as frozen even outside the scheduled window (e.g. US holidays).
+ * Kept generous: the 24/5 feeds update only sparsely after the cash close, so short gaps are normal.
+ */
+const STALE_AFTER_SECONDS = Number(process.env.FEED_STALE_AFTER_SECONDS || 12 * 3600);
 
 const ET = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/New_York',

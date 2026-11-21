@@ -2,13 +2,13 @@ import assert from 'node:assert';
 import {
   evaluateBorrowerAlert,
   prepareRepayTransaction,
-  BASE_BUILDER_CODE,
 } from '../src/bot/telegram.ts';
 import { ForkOnlyDeleveragingKeeper } from '../src/bot/keeper.ts';
 import type { BorrowerPosition } from '../src/types.ts';
 
 console.log('--- Testing Borrower Telegram Warning & Prepared Transactions ---');
 
+// Synthetic fixture (not a real borrower): exercises the alert logic only.
 const samplePosition: BorrowerPosition = {
   borrower: '0x5519284719284719284719284719284719284712',
   debtUSDC: 195000,
@@ -48,8 +48,8 @@ const samplePosition: BorrowerPosition = {
   assert.strictEqual(alert.level, 'WARNING_110');
   assert(alert.message?.includes('⚠️ [WARNING]'));
   assert(alert.preparedTx !== undefined);
-  assert(alert.preparedTx.data.includes(BASE_BUILDER_CODE.slice(2)));
-  console.log('✓ Warning alert (1.00 < HF <= 1.10) generated with Base Builder Code');
+  assert(alert.preparedTx.data.startsWith('0xb1e8f8ef'), 'repay selector');
+  console.log('✓ Warning alert (1.00 < HF <= 1.10) generated with a prepared repay');
 }
 
 // 2. Critical Alert Evaluation (HF < 1.00)

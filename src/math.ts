@@ -95,8 +95,14 @@ export function simulatePositionLiquidation(
     return null;
   }
 
-  const bonus = calculateDynamicBonus(currentHF, config);
-  const repayDebtUSDC = calculateTargetRepayAmount(
+  // Bonus and protocol fee are per reserve in the Spoke; fall back to the global config only if absent.
+  const reserveConfig = {
+    ...config,
+    MAX_LIQUIDATION_BONUS: primaryCollateral.maxLiquidationBonus ?? config.MAX_LIQUIDATION_BONUS,
+    LIQUIDATION_PROTOCOL_FEE: primaryCollateral.liquidationFee ?? config.LIQUIDATION_PROTOCOL_FEE,
+  };
+  const bonus = calculateDynamicBonus(currentHF, reserveConfig);
+  let repayDebtUSDC = calculateTargetRepayAmount(
     totalWeightedCollateralUSD,
     debtUSDC,
     primaryCollateral.collateralFactor,
@@ -104,12 +110,16 @@ export function simulatePositionLiquidation(
     config.TARGET_HEALTH_FACTOR
   );
 
+  // A liquidator can only seize what the borrower holds in that reserve.
+  const maxRepayFromReserve = primaryCollateral.valueUSD / (1.0 + bonus);
+  if (repayDebtUSDC > maxRepayFromReserve) repayDebtUSDC = maxRepayFromReserve;
+
   const totalCollateralValueToSeizeUSD = repayDebtUSDC * (1.0 + bonus);
   const seizedCollateralAmountUI =
     totalCollateralValueToSeizeUSD / primaryCollateral.priceUSD;
 
   const protocolFeeUSDC =
-    repayDebtUSDC * bonus * config.LIQUIDATION_PROTOCOL_FEE;
+    repayDebtUSDC * bonus * reserveConfig.LIQUIDATION_PROTOCOL_FEE;
 
   // Verify post liquidation HF
   const remainingDebt = debtUSDC - repayDebtUSDC;

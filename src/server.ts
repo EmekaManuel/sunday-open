@@ -3,14 +3,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { fetchOracleFeeds } from './readers/oracle.ts';
-import { fetchTokenizedStocks } from './readers/tokens.ts';
-import { fetchHyperliquidPerpMarks } from './readers/perps.ts';
-import { fetchDexPoolDepths } from './readers/dex.ts';
-import { fetchBorrowerPositions } from './readers/positions.ts';
-import { computeShadowPrices, runSundayOpenSimulation } from './engine/shadow.ts';
-import { runHistoricalBacktest } from './backtest/engine.ts';
-import { HISTORICAL_GAP_PRESETS } from './backtest/history.ts';
+import { buildMarketState, withScenario, serializeState, type MarketState, type Scenario } from './state.ts';
+import { prepareRepay } from './repay.ts';
 import { SundayOpenDB } from './db.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -19,67 +13,35 @@ const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const db = new SundayOpenDB();
+const REFRESH_MS = Number(process.env.STATE_REFRESH_MS || 30_000);
 
-async function getFullState(customGap?: number) {
-  const oracles = await fetchOracleFeeds();
-  const tokens = await fetchTokenizedStocks();
-  const fridayPrices: Record<string, number> = {};
-  const multipliers: Record<string, number> = {};
+// One background loop does the RPC work; requests only read the latest good state (and re-price it for scenarios).
+let live: MarketState | null = null;
+let lastError: string | null = null;
+let inflight: Promise<void> | null = null;
 
-  for (const [k, v] of Object.entries(oracles)) fridayPrices[k] = v.price;
-  for (const [k, v] of Object.entries(tokens)) multipliers[k] = v.multiplier;
-
-  const dex = await fetchDexPoolDepths(fridayPrices);
-  const perps = await fetchHyperliquidPerpMarks(multipliers);
-
-  const dexTwaps: Record<string, { aeroTwap?: number; uniTwap?: number }> = {};
-  const total2PctDepths: Record<string, number> = {};
-
-  for (const [k, pools] of Object.entries(dex)) {
-    dexTwaps[k] = {};
-    total2PctDepths[k] = 0;
-    for (const p of pools) {
-      if (p.dex === 'Aerodrome') dexTwaps[k].aeroTwap = p.twap30m;
-      if (p.dex === 'Uniswap_v4') dexTwaps[k].uniTwap = p.twap30m;
-      total2PctDepths[k] += p.depth2PercentUSDC;
+function refreshLive(): Promise<void> {
+  if (inflight) return inflight; // one refresh at a time; callers share it
+  inflight = (async () => {
+    try {
+      live = await buildMarketState({ refreshIndex: true });
+      lastError = null;
+    } catch (e) {
+      lastError = (e as Error).message;
+      console.error(`[${new Date().toISOString()}] state refresh failed: ${lastError}`);
+    } finally {
+      inflight = null;
     }
+  })();
+  return inflight;
+}
+
+async function getState(scenario?: Scenario): Promise<MarketState> {
+  if (!live) {
+    await refreshLive(); // first request while warming up
+    if (!live) throw new Error(`state unavailable: ${lastError ?? 'unknown error'}`);
   }
-
-  const perpEffective: Record<string, number> = {};
-  for (const [k, v] of Object.entries(perps)) perpEffective[k] = v.effectivePriceUSD;
-
-  const shadowPrices = computeShadowPrices({
-    fridayPrices,
-    dexData: dexTwaps,
-    perpData: perpEffective,
-  });
-
-  const weekendPriceMap: Record<string, number> = {};
-  for (const [k, v] of Object.entries(shadowPrices)) {
-    if (customGap !== undefined && !isNaN(customGap)) {
-      weekendPriceMap[k] = fridayPrices[k] * (1 + customGap / 100);
-    } else {
-      weekendPriceMap[k] = v.shadowPrice;
-    }
-  }
-
-  const positions = await fetchBorrowerPositions(fridayPrices, weekendPriceMap);
-  const simulation = runSundayOpenSimulation(positions, total2PctDepths);
-  const backtest = await runHistoricalBacktest();
-
-  return {
-    timestamp: Date.now(),
-    oracles,
-    tokens,
-    dex,
-    perps,
-    shadowPrices,
-    positions,
-    simulation,
-    backtest,
-    historicalPresets: HISTORICAL_GAP_PRESETS,
-    customGap: customGap ?? 0,
-  };
+  return scenario ? withScenario(live, scenario) : live;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -99,13 +61,39 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/state') {
     try {
       const gapParam = url.searchParams.get('gap');
-      const gap = gapParam !== null ? parseFloat(gapParam) : undefined;
-      const state = await getFullState(gap);
+      const gap = gapParam !== null ? parseFloat(gapParam) : NaN;
+      const scenario: Scenario | undefined = Number.isFinite(gap)
+        ? { gapPct: gap, ticker: url.searchParams.get('ticker') || 'ALL' }
+        : undefined;
+      const state = await getState(scenario);
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(state));
+      res.end(serializeState(state));
     } catch (err: any) {
       res.writeHead(500, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: err?.message || 'Internal error' }));
+    }
+    return;
+  }
+
+  // Prepared (unsigned) repay transaction for one borrower, at the prices currently shown.
+  if (url.pathname === '/api/repay') {
+    try {
+      const borrower = (url.searchParams.get('borrower') || '').toLowerCase();
+      if (!/^0x[0-9a-f]{40}$/.test(borrower)) throw new Error('borrower must be a 0x address');
+      const target = Number(url.searchParams.get('target') || 1.25);
+      if (!(target > 1 && target < 5)) throw new Error('target must be between 1 and 5');
+      const gap = Number(url.searchParams.get('gap'));
+      const scenario: Scenario | undefined =
+        url.searchParams.get('gap') !== null && Number.isFinite(gap) ? { gapPct: gap, ticker: url.searchParams.get('ticker') || 'ALL' } : undefined;
+      const state = await getState(scenario);
+      const position = state.positions.find((p) => p.borrower.toLowerCase() === borrower);
+      if (!position) throw new Error('no open borrow position found for that address');
+      const plan = prepareRepay(position, target);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(serializeState({ plan, scenario: state.scenario, stateTimestamp: state.timestamp }));
+    } catch (err: any) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: err?.message || 'bad request' }));
     }
     return;
   }
@@ -136,6 +124,9 @@ const server = http.createServer(async (req, res) => {
     res.end('404 Not Found');
   }
 });
+
+void refreshLive();
+setInterval(() => void refreshLive(), REFRESH_MS);
 
 server.listen(PORT, () => {
   console.log(`\n======================================================`);

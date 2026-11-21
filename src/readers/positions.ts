@@ -50,6 +50,8 @@ export interface SpokeSnapshotUser {
     rawAmount: bigint;
     isCollateral: boolean;
     collateralFactor: number; // fraction, e.g. 0.70
+    maxLiquidationBonus: number; // fraction, e.g. 0.055
+    liquidationFee: number; // fraction of the bonus, e.g. 0.10
   }[];
 }
 
@@ -58,6 +60,8 @@ export interface SpokeSnapshot {
   fetchedAt: number;
   candidates: number;
   dustExcluded: number;
+  /** Set when the event index could not be refreshed: the borrower list may miss addresses new since the last scan. */
+  indexWarning: string | null;
   users: SpokeSnapshotUser[];
 }
 
@@ -86,53 +90,79 @@ export async function fetchSpokeSnapshot(opts: { refreshIndex?: boolean; force?:
   if (!opts.force && cache && Date.now() - cache.fetchedAt < SNAPSHOT_TTL_MS) return cache;
 
   const rpc = new JsonRpcClient();
-  const idx = opts.refreshIndex === false ? loadSpokeIndex() : await updateSpokeIndex();
+  let idx = loadSpokeIndex();
+  let indexWarning: string | null = null;
+  if (opts.refreshIndex !== false) {
+    try {
+      idx = await updateSpokeIndex();
+    } catch (e) {
+      indexWarning = `Spoke event index refresh failed (${(e as Error).message}); borrowers new since block ${idx.lastBlock} may be missing`;
+    }
+  }
   const block = await rpc.getBlockNumber();
   const blockTag = '0x' + block.toString(16); // pin every read to one block for consistency
   const cands = idx.addresses as `0x${string}`[];
 
-  // Phase 1: account data for every candidate; keep those with debt.
+  // Phase 1: account data for every candidate. Keep those with real debt; the Spoke reports debt value
+  // scaled by 1e53 (verified against getUserTotalDebt), so dust is dropped before the expensive reads.
   const acct = await rpc.multicall(
     cands.map((a) => ({ to: SPOKE, data: (SEL.getUserAccountData + addrArg(a)) as `0x${string}` })),
     400,
-    blockTag
+    blockTag,
+    3
   );
   const debtors: { addr: `0x${string}`; hf: number }[] = [];
   cands.forEach((a, i) => {
     const r = acct[i];
     if (!r) return;
     const x = words(r); // [riskPremium, avgCF, HF, collValue, debtValue, collCount, borrowCount]
-    if (x.length >= 7 && x[4] > 0n) debtors.push({ addr: a, hf: Number(x[2]) / WAD });
+    if (x.length < 7 || x[4] === 0n) return;
+    if (Number(x[4]) / 1e53 < DUST_DEBT_USD * 0.9) return;
+    debtors.push({ addr: a, hf: Number(x[2]) / WAD });
   });
 
-  // Phase 2: per-reserve supply, collateral flag, config key, plus USDC debt.
-  const perUser = TICKERS.length * 3 + 1;
-  const calls = debtors.flatMap(({ addr }) => [
-    ...TICKERS.flatMap((t) => [
-      { to: SPOKE, data: (SEL.getUserSuppliedAssets + w(t.reserveId) + addrArg(addr)) as `0x${string}` },
-      { to: SPOKE, data: (SEL.getUserReserveStatus + w(t.reserveId) + addrArg(addr)) as `0x${string}` },
-      { to: SPOKE, data: (SEL.getUserPosition + w(t.reserveId) + addrArg(addr)) as `0x${string}` },
-    ]),
+  // Phase 2a: supplied amounts for every reserve, plus USDC debt.
+  const perUser = TICKERS.length + 1;
+  const callsA = debtors.flatMap(({ addr }) => [
+    ...TICKERS.map((t) => ({ to: SPOKE, data: (SEL.getUserSuppliedAssets + w(t.reserveId) + addrArg(addr)) as `0x${string}` })),
     { to: SPOKE, data: (SEL.getUserTotalDebt + w(USDC_RESERVE_ID) + addrArg(addr)) as `0x${string}` },
   ]);
-  const res = await rpc.multicall(calls, 500, blockTag);
+  const resA = await rpc.multicall(callsA, 400, blockTag, 3);
+
+  // Phase 2b: collateral flag and config key, only for (user, reserve) pairs that actually hold a supply.
+  const pairs: { ui: number; ti: number }[] = [];
+  debtors.forEach((_d, ui) =>
+    TICKERS.forEach((_t, ti) => {
+      const r = resA[ui * perUser + ti];
+      if (r && BigInt(r) > 0n) pairs.push({ ui, ti });
+    })
+  );
+  const callsB = pairs.flatMap(({ ui, ti }) => [
+    { to: SPOKE, data: (SEL.getUserReserveStatus + w(TICKERS[ti].reserveId) + addrArg(debtors[ui].addr)) as `0x${string}` },
+    { to: SPOKE, data: (SEL.getUserPosition + w(TICKERS[ti].reserveId) + addrArg(debtors[ui].addr)) as `0x${string}` },
+  ]);
+  const resB = await rpc.multicall(callsB, 400, blockTag, 3);
+  const detail = new Map<string, { coll: boolean; key: number }>();
+  pairs.forEach(({ ui, ti }, i) => {
+    const status = resB[i * 2];
+    const pos = resB[i * 2 + 1];
+    detail.set(`${ui}:${ti}`, { coll: status ? words(status)[0] === 1n : false, key: pos ? Number(words(pos)[4] ?? 0n) : 0 });
+  });
 
   // Phase 3: collateral factors for each (reserve, configKey) pair actually in use.
   const keysNeeded = new Map<string, { reserveId: number; key: number }>();
   const raw: { addr: `0x${string}`; hf: number; debt: bigint; rows: { t: (typeof TICKERS)[number]; amt: bigint; coll: boolean; key: number }[] }[] = [];
   debtors.forEach((d, ui) => {
-    const base = ui * perUser;
     const rows = TICKERS.map((t, ti) => {
-      const supplied = res[base + ti * 3];
-      const status = res[base + ti * 3 + 1];
-      const pos = res[base + ti * 3 + 2];
+      const supplied = resA[ui * perUser + ti];
       const amt = supplied ? BigInt(supplied) : 0n;
-      const coll = status ? words(status)[0] === 1n : false;
-      const key = pos ? Number(words(pos)[4] ?? 0n) : 0;
+      const det = detail.get(`${ui}:${ti}`);
+      const coll = det?.coll ?? false;
+      const key = det?.key ?? 0;
       if (amt > 0n && coll) keysNeeded.set(`${t.reserveId}:${key}`, { reserveId: t.reserveId, key });
       return { t, amt, coll, key };
     });
-    const debtRaw = res[base + TICKERS.length * 3];
+    const debtRaw = resA[ui * perUser + TICKERS.length];
     raw.push({ addr: d.addr, hf: d.hf, debt: debtRaw ? BigInt(debtRaw) : 0n, rows });
   });
 
@@ -142,10 +172,11 @@ export async function fetchSpokeSnapshot(opts: { refreshIndex?: boolean; force?:
     400,
     blockTag
   );
-  const cf = new Map<string, number>();
+  const cf = new Map<string, { cf: number; bonus: number; fee: number }>();
   keyList.forEach((k, i) => {
     if (cfRes[i] === null) throw new Error(`config unavailable for reserve ${k.reserveId} key ${k.key}`);
-    cf.set(`${k.reserveId}:${k.key}`, Number(words(cfRes[i]!)[0]) / 10_000);
+    const c = words(cfRes[i]!); // [collateralFactor, maxLiquidationBonus (10000 + bonus), liquidationFee] in bps
+    cf.set(`${k.reserveId}:${k.key}`, { cf: Number(c[0]) / 10_000, bonus: Number(c[1]) / 10_000 - 1, fee: Number(c[2]) / 10_000 });
   });
 
   let dustExcluded = 0;
@@ -166,12 +197,14 @@ export async function fetchSpokeSnapshot(opts: { refreshIndex?: boolean; force?:
           ticker: r.t.ticker,
           rawAmount: r.amt,
           isCollateral: r.coll,
-          collateralFactor: r.coll ? (cf.get(`${r.t.reserveId}:${r.key}`) ?? 0) : 0,
+          collateralFactor: r.coll ? (cf.get(`${r.t.reserveId}:${r.key}`)?.cf ?? 0) : 0,
+          maxLiquidationBonus: r.coll ? (cf.get(`${r.t.reserveId}:${r.key}`)?.bonus ?? 0) : 0,
+          liquidationFee: r.coll ? (cf.get(`${r.t.reserveId}:${r.key}`)?.fee ?? 0) : 0,
         })),
     });
   }
 
-  cache = { block, fetchedAt: Date.now(), candidates: cands.length, dustExcluded, users };
+  cache = { block, fetchedAt: Date.now(), candidates: cands.length, dustExcluded, indexWarning, users };
   return cache;
 }
 
@@ -209,10 +242,13 @@ export async function fetchBorrowerPositions(
         ticker: r.ticker,
         rawAmount: r.rawAmount,
         uiAmount: ui,
-        priceUSD: fri,
-        valueUSD: ui * fri,
+        priceUSD: wk,
+        fridayPriceUSD: fri,
+        valueUSD: ui * wk,
         collateralFactor: r.collateralFactor,
-        weightedValueUSD: ui * fri * r.collateralFactor,
+        maxLiquidationBonus: r.maxLiquidationBonus,
+        liquidationFee: r.liquidationFee,
+        weightedValueUSD: ui * wk * r.collateralFactor,
       });
     }
 

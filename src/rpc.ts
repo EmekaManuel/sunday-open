@@ -16,12 +16,18 @@ export class JsonRpcClient {
     let res: Response | undefined;
     // free-tier RPCs throttle in bursts: retry 429/5xx with backoff before giving up
     for (let attempt = 0; attempt < 8; attempt++) {
-      res = await fetch(this.rpcUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method, params }),
-      });
-      if (res.ok || (res.status !== 429 && res.status < 500)) break;
+      try {
+        res = await fetch(this.rpcUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method, params }),
+          signal: AbortSignal.timeout(30_000),
+        });
+        if (res.ok || (res.status !== 429 && res.status < 500)) break;
+      } catch (e) {
+        res = undefined; // network error or timeout: retry
+        if (attempt === 7) throw e;
+      }
       await new Promise((r) => setTimeout(r, Math.min(15_000, 400 * 2 ** attempt)));
     }
 
@@ -77,10 +83,14 @@ export class JsonRpcClient {
         }));
         let json: any[] | null = null;
         for (let attempt = 0; attempt < 8 && !json; attempt++) {
-          const res = await fetch(this.rpcUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-          if (res.ok) {
-            const parsed = await res.json();
-            if (Array.isArray(parsed)) json = parsed;
+          try {
+            const res = await fetch(this.rpcUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+            if (res.ok) {
+              const parsed = await res.json();
+              if (Array.isArray(parsed)) json = parsed;
+            }
+          } catch (_e) {
+            /* network error or timeout: retry */
           }
           if (!json) await new Promise((r) => setTimeout(r, Math.min(15_000, 500 * 2 ** attempt)));
         }

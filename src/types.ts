@@ -60,9 +60,12 @@ export interface BorrowerCollateral {
   ticker: string;
   rawAmount: bigint;
   uiAmount: number;
-  priceUSD: number;
+  priceUSD: number; // price used for valuation: the weekend / scenario price
+  fridayPriceUSD: number; // the frozen Chainlink price the Spoke currently uses
   valueUSD: number;
   collateralFactor: number;
+  maxLiquidationBonus: number; // fraction, read from the Spoke per reserve (e.g. 0.055)
+  liquidationFee: number; // fraction of the bonus routed to the protocol (e.g. 0.10)
   weightedValueUSD: number; // valueUSD * collateralFactor
 }
 

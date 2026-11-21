@@ -1,20 +1,15 @@
 import { SundayOpenDB } from './db.ts';
-import { fetchOracleFeeds } from './readers/oracle.ts';
-import { fetchTokenizedStocks } from './readers/tokens.ts';
-import { fetchHyperliquidPerpMarks } from './readers/perps.ts';
-import { fetchDexPoolDepths } from './readers/dex.ts';
-import { fetchBorrowerPositions } from './readers/positions.ts';
-import { computeShadowPrices } from './engine/shadow.ts';
+import { buildMarketState, serializeState } from './state.ts';
 
-export async function runRecorderCycle(db: SundayOpenDB): Promise<void> {
+/**
+ * One recorder cycle: read everything once, write the per-source tables and a full state snapshot.
+ * `label` marks official predictions (e.g. "saturday-noon-et", "sunday-1800-et").
+ */
+export async function runRecorderCycle(db: SundayOpenDB, label: string | null = null): Promise<void> {
   const timestamp = Math.floor(Date.now() / 1000);
-  console.log(`[${new Date().toISOString()}] Running Sunday Open recorder cycle...`);
+  const state = await buildMarketState({ refreshIndex: true });
 
-  // 1. Fetch Oracle Feeds
-  const oracles = await fetchOracleFeeds();
-  const fridayPrices: Record<string, number> = {};
-  for (const [ticker, o] of Object.entries(oracles)) {
-    fridayPrices[ticker] = o.price;
+  for (const [ticker, o] of Object.entries(state.oracles)) {
     db.recordOracle({
       timestamp,
       token_address: o.tokenAddress,
@@ -25,89 +20,60 @@ export async function runRecorderCycle(db: SundayOpenDB): Promise<void> {
       is_frozen: o.isFrozen ? 1 : 0,
     });
   }
-
-  // 2. Fetch Tokens & Multipliers
-  const tokens = await fetchTokenizedStocks();
-  const multipliers: Record<string, number> = {};
-  for (const [ticker, t] of Object.entries(tokens)) {
-    multipliers[ticker] = t.multiplier;
-  }
-
-  // 3. Fetch DEX Pool Depths
-  const dexDepths = await fetchDexPoolDepths(fridayPrices);
-  const dexSummaries: Record<string, { aeroTwap?: number; uniTwap?: number }> = {};
-  for (const [ticker, pools] of Object.entries(dexDepths)) {
-    dexSummaries[ticker] = {};
+  for (const pools of Object.values(state.dexPools)) {
     for (const p of pools) {
-      if (p.dex === 'Aerodrome') dexSummaries[ticker].aeroTwap = p.twap30m;
-      if (p.dex === 'Uniswap_v4') dexSummaries[ticker].uniTwap = p.twap30m;
-
       db.recordDex({
         timestamp,
         token_address: p.tokenAddress,
-        ticker,
+        ticker: p.ticker,
         dex: p.dex,
+        pool_id: p.poolAddress,
         spot_price: p.spotPrice,
-        twap_30m: p.twap30m,
         depth_2pct_usdc: p.depth2PercentUSDC,
+        qualifies: p.qualifies ? 1 : 0,
       });
     }
   }
-
-  // 4. Fetch Hyperliquid Perp Marks
-  const perps = await fetchHyperliquidPerpMarks(multipliers);
-  const perpEffectivePrices: Record<string, number> = {};
-  for (const [ticker, p] of Object.entries(perps)) {
-    perpEffectivePrices[ticker] = p.effectivePriceUSD;
-    db.recordPerp({
-      timestamp,
-      ticker,
-      mark_price: p.markPriceUSD,
-      multiplier: p.multiplier,
-      effective_price: p.effectivePriceUSD,
-    });
+  for (const [ticker, p] of Object.entries(state.perps)) {
+    db.recordPerp({ timestamp, ticker, mark_price: p.markPriceUSD, multiplier: p.multiplier, effective_price: p.effectivePriceUSD });
   }
-
-  // 5. Compute Shadow Prices
-  const shadowPrices = computeShadowPrices({
-    fridayPrices,
-    dexData: dexSummaries,
-    perpData: perpEffectivePrices,
-  });
-  const weekendPriceMap: Record<string, number> = {};
-  for (const [ticker, sp] of Object.entries(shadowPrices)) {
-    weekendPriceMap[ticker] = sp.shadowPrice;
-  }
-
-  // 6. Index & Record Positions
-  const positions = await fetchBorrowerPositions(fridayPrices, weekendPriceMap);
-  for (const pos of positions) {
+  for (const pos of state.positions) {
     db.recordPosition({
       timestamp,
       borrower: pos.borrower,
       debt_usdc: pos.debtUSDC,
-      collateral_json: JSON.stringify(pos.collaterals, (_key, value) =>
-        typeof value === 'bigint' ? value.toString() : value
-      ),
+      collateral_json: serializeState(pos.collaterals),
       on_chain_hf: pos.onChainHealthFactor,
       shadow_hf: pos.shadowHealthFactor,
       is_liquidatable: pos.isLiquidatableAtOpen ? 1 : 0,
     });
   }
+  db.recordState(timestamp, label, serializeState(state));
 
-  console.log(`[${new Date().toISOString()}] Cycle complete. Recorded ${positions.length} positions, 7 oracle feeds, 14 DEX pools, 7 perp marks into SQLite.`);
+  const nPools = Object.values(state.dexPools).reduce((n, l) => n + l.length, 0);
+  console.log(
+    `[${new Date().toISOString()}] recorded ${state.positions.length} positions, ${Object.keys(state.oracles).length} feeds, ` +
+      `${nPools} DEX pools, ${Object.keys(state.perps).length} perp marks; ` +
+      `${state.simulation.liquidatableCount} liquidatable at shadow` +
+      (state.warnings.length ? `; WARNINGS: ${state.warnings.join(' | ')}` : '')
+  );
 }
 
 // Standalone execution
 if (import.meta.url === `file://${process.argv[1]}`) {
   const db = new SundayOpenDB();
-  console.log('Starting Sunday Open minute recorder daemon...');
-  runRecorderCycle(db).catch(console.error);
-
-  const interval = setInterval(() => {
-    runRecorderCycle(db).catch(console.error);
-  }, 60_000);
-
+  const everyMs = Number(process.env.RECORDER_INTERVAL_MS || 60_000);
+  console.log(`Starting Sunday Open recorder (every ${everyMs / 1000}s)...`);
+  let running = false;
+  const tick = (): void => {
+    if (running) return; // never overlap cycles
+    running = true;
+    runRecorderCycle(db)
+      .catch((e) => console.error(`[${new Date().toISOString()}] cycle failed:`, e.message))
+      .finally(() => (running = false));
+  };
+  tick();
+  const interval = setInterval(tick, everyMs);
   process.on('SIGINT', () => {
     clearInterval(interval);
     console.log('Recorder stopped.');

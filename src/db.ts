@@ -5,7 +5,7 @@ import * as path from 'node:path';
 export class SundayOpenDB {
   private db: DatabaseSync;
 
-  constructor(dbPath: string = './data/sunday_open.db') {
+  constructor(dbPath: string = process.env.SQLITE_DB_PATH || './data/sunday_open_v2.db') {
     const dir = path.dirname(dbPath);
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
@@ -33,10 +33,19 @@ export class SundayOpenDB {
         token_address TEXT NOT NULL,
         ticker TEXT NOT NULL,
         dex TEXT NOT NULL,
+        pool_id TEXT NOT NULL,
         spot_price REAL NOT NULL,
-        twap_30m REAL NOT NULL,
-        depth_2pct_usdc REAL NOT NULL
+        depth_2pct_usdc REAL NOT NULL,
+        qualifies INTEGER NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS state_snapshots (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        timestamp INTEGER NOT NULL,
+        label TEXT,
+        state_json TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_state_ts ON state_snapshots(timestamp);
 
       CREATE TABLE IF NOT EXISTS perp_snapshots (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -94,22 +103,24 @@ export class SundayOpenDB {
     token_address: string;
     ticker: string;
     dex: string;
+    pool_id: string;
     spot_price: number;
-    twap_30m: number;
     depth_2pct_usdc: number;
+    qualifies: number;
   }): void {
     const stmt = this.db.prepare(`
-      INSERT INTO dex_snapshots (timestamp, token_address, ticker, dex, spot_price, twap_30m, depth_2pct_usdc)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO dex_snapshots (timestamp, token_address, ticker, dex, pool_id, spot_price, depth_2pct_usdc, qualifies)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
     stmt.run(
       entry.timestamp,
       entry.token_address,
       entry.ticker,
       entry.dex,
+      entry.pool_id,
       entry.spot_price,
-      entry.twap_30m,
-      entry.depth_2pct_usdc
+      entry.depth_2pct_usdc,
+      entry.qualifies
     );
   }
 
@@ -164,5 +175,17 @@ export class SundayOpenDB {
       ORDER BY shadow_hf ASC
     `);
     return stmt.all();
+  }
+
+  public recordState(timestamp: number, label: string | null, stateJson: string): void {
+    this.db
+      .prepare('INSERT INTO state_snapshots (timestamp, label, state_json) VALUES (?, ?, ?)')
+      .run(timestamp, label, stateJson);
+  }
+
+  public getStateSnapshots(label?: string): { timestamp: number; label: string | null; state_json: string }[] {
+    return (label
+      ? this.db.prepare('SELECT timestamp, label, state_json FROM state_snapshots WHERE label = ? ORDER BY timestamp').all(label)
+      : this.db.prepare('SELECT timestamp, label, state_json FROM state_snapshots ORDER BY timestamp').all()) as any;
   }
 }

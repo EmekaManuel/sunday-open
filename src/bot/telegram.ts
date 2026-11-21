@@ -1,10 +1,7 @@
-import { CONTRACT_ADDRESSES, MAG7_TOKENS } from '../config.ts';
-import { calculateTargetRepayAmount, calculateDynamicBonus } from '../math.ts';
+import { CONTRACT_ADDRESSES } from '../config.ts';
 import type { BorrowerPosition } from '../types.ts';
 
-// Base Builder Code suffix for attributable hackathon onchain usage
-// Standard Base Builder Code format: appended to transaction calldata
-export const BASE_BUILDER_CODE = '0x426173654275696c6465723a53756e6461794f70656e'; // "BaseBuilder:SundayOpen"
+import { prepareRepay } from '../repay.ts';
 
 export interface PreparedRepayTx {
   to: `0x${string}`;
@@ -14,7 +11,6 @@ export interface PreparedRepayTx {
   repayAmountUSDC: number;
   rawRepayAmount: bigint;
   targetHealthFactor: number;
-  deeplink: string;
 }
 
 export interface BorrowerSubscription {
@@ -25,52 +21,17 @@ export interface BorrowerSubscription {
   lastAlertLevel?: 'WARNING_110' | 'CRITICAL_100';
 }
 
-/**
- * Prepares the exact Aave V4 Spoke repay transaction for a borrower
- * to restore their Health Factor safely to 1.25.
- */
-export function prepareRepayTransaction(
-  position: BorrowerPosition,
-  targetHF = 1.25
-): PreparedRepayTx {
-  const primaryCollateral = [...position.collaterals].sort(
-    (a, b) => b.weightedValueUSD - a.weightedValueUSD
-  )[0];
-
-  const bonus = calculateDynamicBonus(position.shadowHealthFactor);
-  const repayAmountUSDC = calculateTargetRepayAmount(
-    position.totalWeightedCollateralUSD,
-    position.debtUSDC,
-    primaryCollateral?.collateralFactor ?? 0.70,
-    bonus,
-    targetHF
-  );
-
-  // USDC has 6 decimals on Base
-  const rawRepayAmount = BigInt(Math.round(repayAmountUSDC * 1e6));
-
-  // Aave V4 Spoke repay signature: repay(address asset, uint256 amount, address onBehalfOf)
-  // Selector: 0x563dd613
-  const selector = '0x563dd613';
-  const assetPadded = CONTRACT_ADDRESSES.USDC.slice(2).padStart(64, '0');
-  const amountPadded = rawRepayAmount.toString(16).padStart(64, '0');
-  const onBehalfOfPadded = position.borrower.slice(2).padStart(64, '0');
-
-  // Calldata + Base Builder Code tag
-  const calldata = `${selector}${assetPadded}${amountPadded}${onBehalfOfPadded}${BASE_BUILDER_CODE.slice(2)}` as `0x${string}`;
-
-  // EIP-681 Web3 Deeplink for self-custodial signing
-  const deeplink = `ethereum:${CONTRACT_ADDRESSES.MAG7_SPOKE}@8453/repay?address=${CONTRACT_ADDRESSES.USDC}&uint256=${rawRepayAmount.toString()}`;
-
+/** Prepares the exact Aave V4 Spoke repay that restores a borrower to `targetHF` (see src/repay.ts). */
+export function prepareRepayTransaction(position: BorrowerPosition, targetHF = 1.25): PreparedRepayTx {
+  const plan = prepareRepay(position, targetHF);
   return {
-    to: CONTRACT_ADDRESSES.MAG7_SPOKE,
+    to: plan.to,
     from: position.borrower,
-    value: '0x0',
-    data: calldata,
-    repayAmountUSDC,
-    rawRepayAmount,
-    targetHealthFactor: targetHF,
-    deeplink,
+    value: plan.value,
+    data: plan.data,
+    repayAmountUSDC: plan.amountUSDC,
+    rawRepayAmount: plan.rawAmount,
+    targetHealthFactor: plan.targetHealthFactor,
   };
 }
 
@@ -106,7 +67,7 @@ export function evaluateBorrowerAlert(position: BorrowerPosition): {
       `Prepared Transaction:\n` +
       `Spoke: ${CONTRACT_ADDRESSES.MAG7_SPOKE}\n` +
       `Repay Amount: ${repayStr} USDC\n` +
-      `Sign safely in your wallet: ${tx.deeplink}`;
+      `Open the Sunday Open page to review and sign the repay in your own wallet.`;
 
     return {
       shouldAlert: true,
@@ -123,7 +84,7 @@ export function evaluateBorrowerAlert(position: BorrowerPosition): {
     `Current Shadow HF: ${hf.toFixed(3)} (threshold is 1.000)\n\n` +
     `Repaying ${repayStr} USDC restores your health factor to 1.25 before feeds reopen.\n\n` +
     `Prepared Transaction:\n` +
-    `Sign safely in your wallet: ${tx.deeplink}`;
+    `Open the Sunday Open page to review and sign the repay in your own wallet.`;
 
   return {
     shouldAlert: true,

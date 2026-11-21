@@ -13,6 +13,8 @@
     "recorder": "node --experimental-strip-types src/recorder.ts",
     "simulate": "node --experimental-strip-types src/cli.ts simulate",
     "backtest": "node --experimental-strip-types src/cli.ts backtest",
+    "margin": "node --experimental-strip-types src/cli.ts margin",
+    "record": "node --experimental-strip-types src/cli.ts record",
     "replay": "node --experimental-strip-types src/cli.ts replay"
   },
   "keywords": ["aave-v4", "base", "tokenized-stocks", "liquidation", "shadow-book"],

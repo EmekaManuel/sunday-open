@@ -1,13 +1,9 @@
-import { fetchOracleFeeds } from './readers/oracle.ts';
-import { fetchTokenizedStocks } from './readers/tokens.ts';
-import { fetchHyperliquidPerpMarks } from './readers/perps.ts';
-import { fetchDexPoolDepths } from './readers/dex.ts';
-import { fetchBorrowerPositions } from './readers/positions.ts';
-import { computeShadowPrices, runSundayOpenSimulation } from './engine/shadow.ts';
+import { buildMarketState, type MarketState, type Scenario } from './state.ts';
+import { computeMarginOfSafety } from './engine/margin.ts';
+import { GAP_SCENARIO_PRESETS } from './backtest/history.ts';
+import { MAG7_TOKENS } from './config.ts';
 import { SundayOpenDB } from './db.ts';
 import { runRecorderCycle } from './recorder.ts';
-import { runHistoricalBacktest } from './backtest/engine.ts';
-import { HISTORICAL_GAP_PRESETS } from './backtest/history.ts';
 
 const RED = '\x1b[31m';
 const RESET = '\x1b[0m';
@@ -15,379 +11,138 @@ const BOLD = '\x1b[1m';
 const DIM = '\x1b[2m';
 const GREEN = '\x1b[32m';
 
-function formatCurrency(num: number): string {
-  return '$' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const usd = (n: number): string => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const usd0 = (n: number): string => '$' + Math.round(n).toLocaleString('en-US');
+const hf = (n: number): string => {
+  const str = Number.isFinite(n) ? n.toFixed(3) : '∞';
+  return n < 1 ? `${RED}${BOLD}${str}${RESET}` : str;
+};
+const short = (a: string): string => `${a.slice(0, 8)}…${a.slice(-6)}`;
+
+function flag(args: string[], name: string): string | undefined {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : undefined;
 }
 
-function formatHF(hf: number): string {
-  const str = hf === Number.POSITIVE_INFINITY ? '∞' : hf.toFixed(3);
-  if (hf < 1.0) {
-    return `${RED}${BOLD}${str}${RESET}`;
+function printWarnings(s: MarketState): void {
+  for (const w of s.warnings) console.log(`${RED}! ${w}${RESET}`);
+}
+
+function printBook(s: MarketState, limit = 25): void {
+  console.log(`${BOLD}SHADOW BOOK${RESET} ${DIM}(block ${s.block}; ${s.positionStats.borrowers} borrowers, ${usd0(s.positionStats.totalDebtUSDC)} debt, ${s.positionStats.dustExcluded} dust excluded)${RESET}`);
+  if (s.scenario) console.log(`${BOLD}SCENARIO:${RESET} ${s.scenario.ticker} ${s.scenario.gapPct}% (hypothetical)`);
+  console.log('BORROWER               |        DEBT | HF @ FRIDAY | HF @ WEEKEND | COLLATERAL');
+  let ruleDrawn = false;
+  const rows = s.positions.slice(0, limit);
+  for (const p of rows) {
+    if (!ruleDrawn && p.shadowHealthFactor >= 1) {
+      if (rows[0].shadowHealthFactor < 1) console.log(`${RED}${'─'.repeat(100)}${RESET}`);
+      ruleDrawn = true;
+    }
+    const coll = p.collaterals.map((c) => `${c.ticker} ${c.uiAmount.toFixed(2)}`).join(', ');
+    console.log(`${short(p.borrower).padEnd(22)} | ${usd0(p.debtUSDC).padStart(11)} | ${hf(p.onChainHealthFactor).padStart(11)} | ${hf(p.shadowHealthFactor).padStart(12)} | ${coll}`);
   }
-  return str;
+  if (s.positions.length > limit) console.log(`${DIM}… ${s.positions.length - limit} more (lowest weekend HF first)${RESET}`);
 }
 
-async function main() {
+function printSimulation(s: MarketState): void {
+  const sim = s.simulation;
+  console.log(`\n${BOLD}IF THE FEED REOPENED NOW:${RESET} ${sim.liquidatableCount} loan(s) worth ${usd0(sim.totalDebtLiquidatableUSDC)} would be liquidatable; liquidators repay ${usd0(sim.totalRepayRequiredUSDC)}.`);
+  const tickers = Object.entries(sim.seizedByToken).filter(([, v]) => v.totalSeizedUSD > 0);
+  if (tickers.length) {
+    console.log('TOKEN   | SEIZED       | MEASURED 2% DEPTH | SEIZED / DEPTH');
+    for (const [t, v] of tickers) {
+      const ratio = Number.isFinite(v.depthAbsorptionRatio) ? `${v.depthAbsorptionRatio.toFixed(1)}x` : 'no depth';
+      console.log(`${t.padEnd(7)} | ${usd0(v.totalSeizedUSD).padStart(12)} | ${usd0(v.available2PercentDepthUSDC).padStart(17)} | ${v.canAbsorb ? GREEN : RED}${ratio}${RESET}`);
+    }
+  }
+}
+
+async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const command = args[0] || 'help';
-  const subCommand = args[1];
+  const sub = args[1];
 
-  if (command === 'backtest') {
-    console.log(`\n${BOLD}=== SUNDAY OPEN: HISTORICAL BACKTEST ENGINE (Sep 25, 2026 - Present) ===${RESET}\n`);
-    const { summaries, minimumGaps } = await runHistoricalBacktest();
-
-    console.log('WEEKEND PERIOD                          | SAT NOON PRED | SUN 18:00 PRED | ACTUAL ON-CHAIN | VERDICT');
-    console.log('---------------------------------------------------------------------------------------------------------');
-    for (const s of summaries) {
-      const verdict = s.status === 'TRUE_NEGATIVE_QUIET'
-        ? `${GREEN}QUIET (ACCURATE)${RESET}`
-        : s.status;
-
-      console.log(
-        `${s.label.padEnd(39)} | ` +
-        `${(s.predictedLiquidationsSatNoon + ' positions').padStart(13)} | ` +
-        `${(s.predictedLiquidationsSun1800 + ' positions').padStart(14)} | ` +
-        `${(s.actualLiquidationsRecorded + ' liquidations').padStart(15)} | ` +
-        `${verdict}`
-      );
-    }
-    console.log('---------------------------------------------------------------------------------------------------------\n');
-
-    console.log(`${BOLD}FINDING: MINIMUM LIQUIDATION GAP PER TOKEN (Margin of Safety)${RESET}`);
-    console.log('Smallest weekend price drop required to push the first borrower into liquidation:\n');
-    console.log('TICKER | MIN LIQUIDATION GAP | VULNERABLE BORROWER                      | CURRENT HF | DEBT AT RISK');
-    console.log('---------------------------------------------------------------------------------------------------');
-    for (const g of minimumGaps) {
-      const gapStr = `${RED}${BOLD}${g.smallestGapToLiquidationPercent.toFixed(1)}%${RESET}`;
-      console.log(
-        `${g.ticker.padEnd(6)} | ` +
-        `${gapStr.padStart(28)} | ` +
-        `${g.mostVulnerableBorrower.padEnd(42)} | ` +
-        `${g.currentHF.toFixed(3).padStart(10)} | ` +
-        `${formatCurrency(g.debtAtRiskUSDC).padStart(12)}`
-      );
-    }
-    console.log('---------------------------------------------------------------------------------------------------\n');
-    return;
-  }
-
-  if (command === 'replay') {
-    const presetId = args[1];
-    const preset = HISTORICAL_GAP_PRESETS.find((p) => p.id === presetId);
-
-    if (!preset) {
-      console.log(`\nAvailable Historical Gap Replay Presets:`);
-      for (const p of HISTORICAL_GAP_PRESETS) {
-        console.log(`  - ${BOLD}${p.id}${RESET}: ${p.label} (${p.description})`);
-      }
-      console.log(`\nUsage: npm run replay <preset_id>\nExample: npm run replay nvda_aug_2024\n`);
+  if (command === 'read') {
+    const s = await buildMarketState({ refreshIndex: sub === 'positions' || sub === undefined });
+    printWarnings(s);
+    if (sub === 'positions') return printBook(s, Number(flag(args, '--limit') || 25));
+    if (sub === 'oracle') {
+      console.log(`Feed: ${s.feed.scheduledFrozen ? 'frozen (weekend window)' : 'live'}; next freeze ${s.feed.nextFreeze}, reopen ${s.feed.nextReopen}`);
+      for (const o of Object.values(s.oracles)) console.log(`${o.ticker.padEnd(7)} ${usd(o.price).padStart(11)}  updated ${new Date(o.updatedAt * 1000).toISOString()}  ${o.isFrozen ? 'FROZEN' : 'live'}`);
       return;
     }
-
-    console.log(`\n${BOLD}Replaying Historical Preset:${RESET} ${preset.label}`);
-    console.log(`${DIM}${preset.description}${RESET}\n`);
-
-    const oracles = await fetchOracleFeeds();
-    const fridayPrices: Record<string, number> = {};
-    for (const [k, v] of Object.entries(oracles)) fridayPrices[k] = v.price;
-
-    const dex = await fetchDexPoolDepths(fridayPrices);
-    const total2PctDepths: Record<string, number> = {};
-    for (const [k, pools] of Object.entries(dex)) {
-      total2PctDepths[k] = pools.reduce((acc, p) => acc + p.depth2PercentUSDC, 0);
-    }
-
-    const replayedPrices = { ...fridayPrices };
-    if (preset.targetTicker === 'ALL') {
-      for (const k of Object.keys(replayedPrices)) {
-        replayedPrices[k] = fridayPrices[k] * (1 + preset.gapPercent / 100);
+    if (sub === 'dex') {
+      for (const [t, pools] of Object.entries(s.dexPools)) {
+        for (const p of pools) console.log(`${t.padEnd(7)} ${p.dex.padEnd(11)} ${String(p.poolAddress).slice(0, 12)} fee ${String(p.feePips).padEnd(8)} spot ${usd(p.spotPrice).padStart(11)} 2% depth ${usd0(p.depth2PercentUSDC).padStart(8)} ${p.qualifies ? 'USED' : DIM + 'excluded: ' + p.disqualifiedReason + RESET}`);
       }
-    } else {
-      replayedPrices[preset.targetTicker] = fridayPrices[preset.targetTicker] * (1 + preset.gapPercent / 100);
+      return;
     }
-
-    const positions = await fetchBorrowerPositions(fridayPrices, replayedPrices);
-    const sim = runSundayOpenSimulation(positions, total2PctDepths);
-
-    console.log(
-      `At Sunday open, ${BOLD}${sim.liquidatableCount}${RESET} positions worth ` +
-      `${BOLD}${formatCurrency(sim.totalDebtLiquidatableUSDC)}${RESET} debt would be liquidatable.`
-    );
-    console.log(`Total USDC required to restore positions to target HF 1.24: ${BOLD}${formatCurrency(sim.totalRepayRequiredUSDC)}${RESET}\n`);
-
-    console.log('COLLATERAL SEIZED VS 2% DEX POOL ABSORPTION:');
-    console.log('-------------------------------------------------------------------------------------------------');
-    console.log('TICKER | SEIZED (UI)     | SEIZED (USD)       | 2% DEX DEPTH (USDC) | DEPTH RATIO | CAN ABSORB?');
-    console.log('-------------------------------------------------------------------------------------------------');
-
-    for (const [ticker, data] of Object.entries(sim.seizedByToken)) {
-      const canAbsorbStr = data.canAbsorb ? 'YES' : `${RED}${BOLD}NO (INSUFFICIENT DEPTH)${RESET}`;
-      console.log(
-        `${ticker.padEnd(6)} | ` +
-        `${data.totalSeizedUI.toFixed(2).padStart(15)} | ` +
-        `${formatCurrency(data.totalSeizedUSD).padStart(18)} | ` +
-        `${formatCurrency(data.available2PercentDepthUSDC).padStart(19)} | ` +
-        `${(data.depthAbsorptionRatio * 100).toFixed(1).padStart(10)}% | ` +
-        `${canAbsorbStr}`
-      );
+    if (sub === 'tokens') {
+      for (const t of Object.values(s.tokens)) console.log(`${t.ticker.padEnd(7)} multiplier ${t.multiplier.toFixed(6)}  NAV ${usd(t.navPriceUSD)}  supply ${t.totalSupply}`);
+      return;
     }
-    console.log('-------------------------------------------------------------------------------------------------\n');
+    if (sub === 'perps') {
+      for (const p of Object.values(s.perps)) console.log(`${p.ticker.padEnd(7)} mark ${usd(p.markPriceUSD).padStart(11)} x ${p.multiplier.toFixed(6)} = ${usd(p.effectivePriceUSD)}`);
+      return;
+    }
+    console.log('Usage: read <positions|oracle|dex|tokens|perps>');
     return;
   }
 
-  if (command === 'positions' || (command === 'read' && subCommand === 'positions')) {
-    const oracles = await fetchOracleFeeds();
-    const tokens = await fetchTokenizedStocks();
-    const fridayPrices: Record<string, number> = {};
-    const multipliers: Record<string, number> = {};
-    for (const [k, v] of Object.entries(oracles)) fridayPrices[k] = v.price;
-    for (const [k, v] of Object.entries(tokens)) multipliers[k] = v.multiplier;
-
-    const dex = await fetchDexPoolDepths(fridayPrices);
-    const perps = await fetchHyperliquidPerpMarks(multipliers);
-
-    const dexTwaps: Record<string, { aeroTwap?: number; uniTwap?: number }> = {};
-    for (const [k, pools] of Object.entries(dex)) {
-      dexTwaps[k] = {};
-      for (const p of pools) {
-        if (p.dex === 'Aerodrome') dexTwaps[k].aeroTwap = p.twap30m;
-        if (p.dex === 'Uniswap_v4') dexTwaps[k].uniTwap = p.twap30m;
+  if (command === 'simulate' || command === 'replay') {
+    let scenario: Scenario | undefined;
+    if (command === 'replay') {
+      const preset = GAP_SCENARIO_PRESETS.find((p) => p.id === sub);
+      if (!preset) {
+        console.log('Available scenarios (hypothetical shocks applied to the real book):');
+        for (const p of GAP_SCENARIO_PRESETS) console.log(`  ${BOLD}${p.id}${RESET}: ${p.label}`);
+        return;
       }
+      scenario = { gapPct: preset.gapPercent, ticker: preset.targetTicker, label: preset.label };
+    } else if (flag(args, '--gap') !== undefined) {
+      scenario = { gapPct: Number(flag(args, '--gap')), ticker: flag(args, '--ticker') || 'ALL' };
     }
-
-    const perpEffective: Record<string, number> = {};
-    for (const [k, v] of Object.entries(perps)) perpEffective[k] = v.effectivePriceUSD;
-
-    const shadowPrices = computeShadowPrices({
-      fridayPrices,
-      dexData: dexTwaps,
-      perpData: perpEffective,
-    });
-    const weekendPriceMap: Record<string, number> = {};
-    for (const [k, v] of Object.entries(shadowPrices)) weekendPriceMap[k] = v.shadowPrice;
-
-    const positions = await fetchBorrowerPositions(fridayPrices, weekendPriceMap);
-
-    console.log(`\n${BOLD}=== SUNDAY OPEN: MAG-7 SHADOW BOOK (Aave V4 Base) ===${RESET}\n`);
-    console.log(
-      'BORROWER                                   | DEBT (USDC)  | COLLATERAL SUMMARY              | FRIDAY HF | SHADOW HF | STATUS'
-    );
-    console.log('-------------------------------------------------------------------------------------------------------------------');
-
-    let redRulePrinted = false;
-
-    for (const pos of positions) {
-      if (!redRulePrinted && pos.shadowHealthFactor >= 1.0) {
-        // Red rule divider above healthy positions
-        console.log(`${RED}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}`);
-        redRulePrinted = true;
-      }
-
-      const collatSummary = pos.collaterals
-        .map((c) => `${c.uiAmount} ${c.ticker}`)
-        .join(', ');
-
-      const status = pos.shadowHealthFactor < 1.0
-        ? `${RED}${BOLD}LIQUIDATABLE${RESET}`
-        : `${DIM}HEALTHY${RESET}`;
-
-      console.log(
-        `${pos.borrower.padEnd(42)} | ` +
-        `${formatCurrency(pos.debtUSDC).padStart(12)} | ` +
-        `${collatSummary.padEnd(31).slice(0, 31)} | ` +
-        `${formatHF(pos.onChainHealthFactor).padStart(9)} | ` +
-        `${formatHF(pos.shadowHealthFactor).padStart(9)} | ` +
-        `${status}`
-      );
-    }
-    console.log('-------------------------------------------------------------------------------------------------------------------\n');
+    const s = await buildMarketState({ scenario });
+    printWarnings(s);
+    printBook(s, Number(flag(args, '--limit') || 15));
+    printSimulation(s);
     return;
   }
 
-  if (command === 'oracle' || (command === 'read' && subCommand === 'oracle')) {
-    const feeds = await fetchOracleFeeds();
-    console.log(`\n${BOLD}=== CHAINLINK EQUITIES PRICE FEEDS (Mag-7 Spoke) ===${RESET}\n`);
-    console.log('TICKER | FRIDAY CLOSE (USD) | RAW ANSWER (8 dec) | UPDATED AT           | STATUS');
-    console.log('--------------------------------------------------------------------------------');
-    for (const [ticker, feed] of Object.entries(feeds)) {
-      const status = feed.isFrozen ? `${RED}FROZEN (WEEKEND)${RESET}` : 'ACTIVE';
-      const updatedStr = new Date(feed.updatedAt * 1000).toISOString();
-      console.log(
-        `${ticker.padEnd(6)} | ` +
-        `${formatCurrency(feed.price).padStart(18)} | ` +
-        `${feed.rawAnswer.toString().padStart(18)} | ` +
-        `${updatedStr} | ` +
-        `${status}`
-      );
-    }
-    console.log('--------------------------------------------------------------------------------\n');
-    return;
-  }
-
-  if (command === 'dex' || (command === 'read' && subCommand === 'dex')) {
-    const feeds = await fetchOracleFeeds();
-    const fridayPrices: Record<string, number> = {};
-    for (const [k, v] of Object.entries(feeds)) fridayPrices[k] = v.price;
-    const dex = await fetchDexPoolDepths(fridayPrices);
-
-    console.log(`\n${BOLD}=== WEEKEND DEX DEPTH & TWAP (Aerodrome & Uniswap v4 on Base) ===${RESET}\n`);
-    console.log('TICKER | DEX         | SPOT PRICE (USD) | 30m TWAP (USD)   | 2% PRICE IMPACT DEPTH');
-    console.log('-----------------------------------------------------------------------------------');
-    for (const [ticker, pools] of Object.entries(dex)) {
-      for (const p of pools) {
-        console.log(
-          `${ticker.padEnd(6)} | ` +
-          `${p.dex.padEnd(11)} | ` +
-          `${formatCurrency(p.spotPrice).padStart(16)} | ` +
-          `${formatCurrency(p.twap30m).padStart(16)} | ` +
-          `${formatCurrency(p.depth2PercentUSDC).padStart(21)}`
-        );
-      }
-    }
-    console.log('-----------------------------------------------------------------------------------\n');
-    return;
-  }
-
-  if (command === 'tokens' || (command === 'read' && subCommand === 'tokens')) {
-    const tokens = await fetchTokenizedStocks();
-    console.log(`\n${BOLD}=== COINBASE B20 TOKENIZED STOCKS REGISTRY ===${RESET}\n`);
-    console.log('TICKER | CONTRACT ADDRESS                           | MULTIPLIER (WAD)     | NAV PRICE (USD)');
-    console.log('----------------------------------------------------------------------------------------------');
-    for (const [ticker, t] of Object.entries(tokens)) {
-      console.log(
-        `${ticker.padEnd(6)} | ` +
-        `${t.contractAddress} | ` +
-        `${t.multiplier.toFixed(6).padStart(20)} | ` +
-        `${formatCurrency(t.navPriceUSD).padStart(15)}`
-      );
-    }
-    console.log('----------------------------------------------------------------------------------------------\n');
-    return;
-  }
-
-  if (command === 'perps' || (command === 'read' && subCommand === 'perps')) {
-    const tokens = await fetchTokenizedStocks();
-    const multipliers: Record<string, number> = {};
-    for (const [k, v] of Object.entries(tokens)) multipliers[k] = v.multiplier;
-    const perps = await fetchHyperliquidPerpMarks(multipliers);
-
-    console.log(`\n${BOLD}=== HYPERLIQUID PERP MARKS & EFFECTIVE B20 PRICES ===${RESET}\n`);
-    console.log('TICKER | MARK PRICE (USD) | MULTIPLIER | EFFECTIVE VALUE (USD)');
-    console.log('---------------------------------------------------------------');
-    for (const [ticker, p] of Object.entries(perps)) {
-      console.log(
-        `${ticker.padEnd(6)} | ` +
-        `${formatCurrency(p.markPriceUSD).padStart(16)} | ` +
-        `${p.multiplier.toFixed(5).padStart(10)} | ` +
-        `${formatCurrency(p.effectivePriceUSD).padStart(21)}`
-      );
-    }
-    console.log('---------------------------------------------------------------\n');
-    return;
-  }
-
-  if (command === 'simulate') {
-    const oracles = await fetchOracleFeeds();
-    const tokens = await fetchTokenizedStocks();
-    const fridayPrices: Record<string, number> = {};
-    const multipliers: Record<string, number> = {};
-    for (const [k, v] of Object.entries(oracles)) fridayPrices[k] = v.price;
-    for (const [k, v] of Object.entries(tokens)) multipliers[k] = v.multiplier;
-
-    const dex = await fetchDexPoolDepths(fridayPrices);
-    const perps = await fetchHyperliquidPerpMarks(multipliers);
-
-    const dexTwaps: Record<string, { aeroTwap?: number; uniTwap?: number }> = {};
-    const total2PctDepths: Record<string, number> = {};
-    for (const [k, pools] of Object.entries(dex)) {
-      dexTwaps[k] = {};
-      total2PctDepths[k] = 0;
-      for (const p of pools) {
-        if (p.dex === 'Aerodrome') dexTwaps[k].aeroTwap = p.twap30m;
-        if (p.dex === 'Uniswap_v4') dexTwaps[k].uniTwap = p.twap30m;
-        total2PctDepths[k] += p.depth2PercentUSDC;
-      }
-    }
-
-    const perpEffective: Record<string, number> = {};
-    for (const [k, v] of Object.entries(perps)) perpEffective[k] = v.effectivePriceUSD;
-
-    const shadowPrices = computeShadowPrices({
-      fridayPrices,
-      dexData: dexTwaps,
-      perpData: perpEffective,
-    });
-    const weekendPriceMap: Record<string, number> = {};
-    for (const [k, v] of Object.entries(shadowPrices)) weekendPriceMap[k] = v.shadowPrice;
-
-    // Check custom gap override e.g. --gap -5
-    const gapArgIdx = args.indexOf('--gap');
-    if (gapArgIdx !== -1 && args[gapArgIdx + 1]) {
-      const gapPercent = parseFloat(args[gapArgIdx + 1]);
-      console.log(`${BOLD}Applying manual gap dial: ${gapPercent}% across all reserves${RESET}`);
-      for (const k of Object.keys(weekendPriceMap)) {
-        weekendPriceMap[k] = fridayPrices[k] * (1 + gapPercent / 100);
-      }
-    }
-
-    const positions = await fetchBorrowerPositions(fridayPrices, weekendPriceMap);
-    const sim = runSundayOpenSimulation(positions, total2PctDepths);
-
-    console.log(`\n${BOLD}=== SUNDAY OPEN REOPENING SIMULATION REPORT ===${RESET}\n`);
-    console.log(
-      `At Sunday open, ${BOLD}${sim.liquidatableCount}${RESET} positions worth ` +
-      `${BOLD}${formatCurrency(sim.totalDebtLiquidatableUSDC)}${RESET} debt would be liquidatable.`
-    );
-    console.log(`Total USDC required to restore positions to target HF 1.24: ${BOLD}${formatCurrency(sim.totalRepayRequiredUSDC)}${RESET}\n`);
-
-    console.log('COLLATERAL SEIZED VS 2% DEX POOL ABSORPTION:');
-    console.log('-------------------------------------------------------------------------------------------------');
-    console.log('TICKER | SEIZED (UI)     | SEIZED (USD)       | 2% DEX DEPTH (USDC) | DEPTH RATIO | CAN ABSORB?');
-    console.log('-------------------------------------------------------------------------------------------------');
-
-    for (const [ticker, data] of Object.entries(sim.seizedByToken)) {
-      const canAbsorbStr = data.canAbsorb
-        ? 'YES'
-        : `${RED}${BOLD}NO (INSUFFICIENT DEPTH)${RESET}`;
-
-      console.log(
-        `${ticker.padEnd(6)} | ` +
-        `${data.totalSeizedUI.toFixed(2).padStart(15)} | ` +
-        `${formatCurrency(data.totalSeizedUSD).padStart(18)} | ` +
-        `${formatCurrency(data.available2PercentDepthUSDC).padStart(19)} | ` +
-        `${(data.depthAbsorptionRatio * 100).toFixed(1).padStart(10)}% | ` +
-        `${canAbsorbStr}`
-      );
-    }
-    console.log('-------------------------------------------------------------------------------------------------\n');
-
-    if (sim.secondRoundLiquidations.length > 0) {
-      console.log(`${RED}${BOLD}⚠ Second-Round Cascades Detected:${RESET} ${sim.secondRoundLiquidations.length} additional loans broken by price impact.`);
-    } else {
-      console.log('No second-round liquidations triggered. DEX liquidity remains sufficient to clear the opening auction.\n');
+  if (command === 'margin') {
+    const s = await buildMarketState({});
+    printWarnings(s);
+    console.log(`${BOLD}MARGIN OF SAFETY${RESET} ${DIM}(smallest single-token drop that liquidates anyone, at current prices)${RESET}`);
+    console.log('TOKEN   |   MIN GAP | BORROWER               |    HF |        DEBT | DEBT AT RISK -5% / -10% / -20%');
+    for (const m of computeMarginOfSafety(s.positions, Object.keys(MAG7_TOKENS))) {
+      const gap = m.minLiquidationGapPct === null ? 'no holders' : `${m.minLiquidationGapPct.toFixed(1)}%`;
+      const risk = m.debtAtRisk.map((r) => usd0(r.debtUSDC)).join(' / ');
+      console.log(`${m.ticker.padEnd(7)} | ${gap.padStart(9)} | ${(m.borrower ? short(m.borrower) : '-').padEnd(22)} | ${m.borrowerHF?.toFixed(3).padStart(5) ?? '    -'} | ${m.borrowerDebtUSDC ? usd0(m.borrowerDebtUSDC).padStart(11) : '          -'} | ${risk}`);
     }
     return;
   }
 
-  if (command === 'record-once') {
-    const db = new SundayOpenDB();
-    await runRecorderCycle(db);
+  if (command === 'backtest') {
+    console.log('The on-chain backtest is not implemented yet. The previous version used hardcoded prices and was removed.');
     return;
   }
 
-  console.log(`
-Sunday Open CLI - Tooling for Aave V4 Equities Hub on Base
+  if (command === 'record') {
+    await runRecorderCycle(new SundayOpenDB(), flag(args, '--label') ?? null);
+    return;
+  }
 
-Available commands:
-  npm run reader positions        Print shadow book terminal table sorted by HF
-  npm run reader oracle           Inspect Chainlink price feeds & freeze status
-  npm run reader dex              Inspect Aerodrome & Uniswap v4 spot, TWAP & 2% depth
-  npm run reader tokens           Inspect B20 token multipliers & NAV
-  npm run reader perps            Inspect Hyperliquid mark prices & effective prices
-  npm run simulate                Run Sunday-open liquidation simulation
-  npm run simulate -- --gap -3.5  Replay historical gap (e.g. -3.5% opening drop)
-  npm run recorder                Start continuous 60s background recorder into SQLite
+  console.log(`\n${BOLD}Sunday Open CLI${RESET}
+  read <positions|oracle|dex|tokens|perps>   live reads
+  simulate [--gap -3.5] [--ticker NVDAc]      reopening simulation (optionally a hypothetical gap)
+  replay <scenario>                           apply a stress scenario to the real book
+  margin                                      smallest drop per token that liquidates anyone
+  record [--label saturday-noon-et]           one recorder cycle into SQLite
 `);
 }
 
-main().catch(console.error);
+main().catch((e) => {
+  console.error(`${RED}Error:${RESET} ${e.message}`);
+  process.exit(1);
+});
