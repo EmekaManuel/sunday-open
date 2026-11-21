@@ -9,6 +9,7 @@ import { SundayOpenDB } from './db.ts';
 import { buildPrediction, hashPrediction } from './prediction.ts';
 import { commitSchedule, configFromEnv, Publisher } from './publisher.ts';
 import { recordState } from './recorder.ts';
+import { createX402App, x402ConfigFromEnv } from './x402.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -81,16 +82,29 @@ async function getState(scenario?: Scenario): Promise<MarketState> {
   return scenario ? withScenario(live, scenario) : live;
 }
 
+const x402Cfg = x402ConfigFromEnv();
+const x402App = x402Cfg ? createX402App(x402Cfg, () => getState()) : null;
+console.log(x402Cfg ? `x402 enabled on ${x402Cfg.network}, paying ${x402Cfg.payTo}` : 'x402 disabled (set X402_PAY_TO to enable)');
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://${req.headers.host}`);
 
   // CORS headers
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', '*');
+  res.setHeader('Access-Control-Expose-Headers', '*');
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204);
     res.end();
+    return;
+  }
+
+  // x402 pay-per-request endpoints (Express app mounted under /x402)
+  if (url.pathname === '/x402' || url.pathname.startsWith('/x402/')) {
+    if (!x402App) { res.writeHead(503, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'x402 is not enabled on this server' })); return; }
+    x402App(req as any, res as any);
     return;
   }
 
