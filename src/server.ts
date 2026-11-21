@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { buildMarketState, withScenario, serializeState, type MarketState, type Scenario } from './state.ts';
 import { prepareRepay } from './repay.ts';
 import { SundayOpenDB } from './db.ts';
+import { buildPrediction, hashPrediction } from './prediction.ts';
+import { commitSchedule } from './publisher.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -98,10 +100,53 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Static File Serving
-  let filePath = path.join(PUBLIC_DIR, url.pathname === '/' ? 'index.html' : url.pathname);
+  // On-chain record: deployed contract addresses (from env, never guessed), commits the publisher has made,
+  // and the current live estimate with the hash it would have if locked now (NOT locked, NOT on chain).
+  if (url.pathname === '/api/ledger') {
+    try {
+      const commits: unknown[] = [];
+      const f = process.env.PUBLISHER_STATE_FILE || 'data/publisher_state.json';
+      if (fs.existsSync(f)) {
+        const ps = JSON.parse(fs.readFileSync(f, 'utf8')) as { weekends: Record<string, Record<string, { index: number; hash: string; txHash: string; committedAt: number; revealedTx?: string }>> };
+        for (const [wid, byLabel] of Object.entries(ps.weekends)) {
+          for (const [label, c] of Object.entries(byLabel)) commits.push({ weekendId: Number(wid), label, index: c.index, hash: c.hash, txHash: c.txHash, committedAt: c.committedAt, revealedTx: c.revealedTx ?? null });
+        }
+      }
+      const state = await getState();
+      const pred = buildPrediction(state, 'live-estimate');
+      const body = {
+        contracts: {
+          weekendPrice: process.env.WEEKEND_PRICE_ADDRESS || null,
+          ledger: process.env.PREDICTION_LEDGER_ADDRESS || null,
+          guard: process.env.WEEKEND_GUARD_ADDRESS || null,
+        },
+        sending: process.env.PUBLISHER_SEND === '1',
+        commits,
+        live: { weekendId: pred.weekendId, hash: hashPrediction(pred).hash, liquidatable: pred.liquidatable.length, lockTimes: commitSchedule(state.feed.nextReopen) },
+      };
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(body));
+    } catch (err: any) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: err?.message || 'Internal error' }));
+    }
+    return;
+  }
 
-  if (!fs.existsSync(filePath)) {
+  // Retroactive backtest results (labelled as such in the file and the page).
+  if (url.pathname === '/api/backtest') {
+    const f = 'data/backtest_results.json';
+    if (!fs.existsSync(f)) { res.writeHead(404, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'backtest has not been run' })); return; }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(fs.readFileSync(f));
+    return;
+  }
+
+  // Static File Serving (never outside public/)
+  let filePath = path.normalize(path.join(PUBLIC_DIR, url.pathname === '/' ? 'index.html' : url.pathname));
+  if (!filePath.startsWith(PUBLIC_DIR + path.sep) && filePath !== PUBLIC_DIR) filePath = path.join(PUBLIC_DIR, 'index.html');
+
+  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
     filePath = path.join(PUBLIC_DIR, 'index.html');
   }
 

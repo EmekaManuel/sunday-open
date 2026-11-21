@@ -18,3 +18,4 @@ data/recorder.log
 data/recorder.pid
 data/liquidations.json
 data/backtest.log
+data/server.log

@@ -39,6 +39,11 @@
     .headline .bad { color: var(--red); }
     .headline-sub { color: var(--muted); margin-top: 6px; font-size: 12px; }
 
+    .ticket-head { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+    .tag { padding: 1px 7px; border: 1px solid var(--border); border-radius: 3px; background: #161b22; }
+    .tag.locked { color: var(--green); border-color: rgba(63,185,80,.4); background: rgba(63,185,80,.1); }
+    .tag.est { color: var(--amber); border-color: rgba(210,153,34,.5); }
+    .ticket-foot { margin-top: 10px; font: 11px var(--mono); color: var(--dim); word-break: break-all; display: grid; gap: 3px; }
     .banner { margin: 14px 24px 0; padding: 8px 12px; border: 1px dashed var(--muted); border-radius: 4px; font: 12px var(--mono); color: var(--text); display: none; }
     .banner.show { display: block; }
     .banner.error { border-color: var(--amber); color: var(--amber); }
@@ -124,14 +129,50 @@
       <div id="countSub" class="count-sub"></div>
     </div>
     <div class="hero-main">
+      <div id="ticketHead" class="ticket-head"></div>
       <div id="headline" class="headline">Loading the book from Base…</div>
       <div id="headlineSub" class="headline-sub"></div>
+      <div id="ticketFoot" class="ticket-foot"></div>
     </div>
   </div>
 
   <div id="banner" class="banner"></div>
 
-  <div class="controls">
+  <main>
+    <section>
+      <h2><span>Per stock</span><span class="hint">Friday feed price vs weekend price, each source shown; seized collateral vs measured depth</span></h2>
+      <div class="table-wrap"><table>
+        <thead><tr>
+          <th>Token</th><th class="r">Friday (Chainlink)</th><th class="r">Weekend price</th><th class="r">Gap</th>
+          <th>Sources</th><th class="r">Measured 2% depth</th><th class="r">Seized if reopened</th><th class="r">Seized ÷ depth</th>
+        </tr></thead>
+        <tbody id="stockBody"></tbody>
+      </table></div>
+    </section>
+
+    <section>
+      <div class="tabs" id="tabs">
+        <button class="tab active" data-pane="record">The record</button>
+        <button class="tab" data-pane="book">Shadow book &amp; what-if</button>
+        <button class="tab" data-pane="safety">Margin of safety</button>
+        <button class="tab" data-pane="pools">Pools &amp; depth</button>
+        <button class="tab" data-pane="how">How it works</button>
+      </div>
+      <div id="pane-record" class="pane active">
+        <h2><span>Locked on-chain predictions</span><span class="hint">live, committed before the feed reopens</span></h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Weekend</th><th>Forecast</th><th>Commit hash (keccak256)</th><th>Commit tx</th><th>Reveal</th></tr></thead>
+          <tbody id="commitBody"></tbody>
+        </table></div>
+        <h2 style="margin-top:20px"><span>Past weekends replayed</span><span class="hint">RETROACTIVE: rebuilt from archive reads after the fact; not locked predictions</span></h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Freeze</th><th class="r">Borrowers</th><th class="r">Debt</th><th class="r">Real liquidations, 6h after reopen</th><th class="r">Sun 18:00 ET forecast</th><th class="r">Hit / miss / false alarm</th><th class="r">Smallest drop that liquidates anyone</th><th class="r">Debt at risk, all stocks −5% / −10%</th></tr></thead>
+          <tbody id="backBody"></tbody>
+        </table></div>
+        <p class="dim" style="margin-top:8px;max-width:820px" id="backNote"></p>
+      </div>
+      <div id="pane-book" class="pane">
+  <div class="controls" style="margin:0 0 14px">
     <div>
       <label for="gap">What if the open gaps by</label><br>
       <input id="gap" type="range" min="-20" max="10" step="0.5" value="0">
@@ -148,19 +189,6 @@
     <button id="reset" class="reset" type="button">Back to live shadow price</button>
   </div>
 
-  <main>
-    <section>
-      <h2><span>Per stock</span><span class="hint">Friday feed price vs weekend price, each source shown; seized collateral vs measured depth</span></h2>
-      <div class="table-wrap"><table>
-        <thead><tr>
-          <th>Token</th><th class="r">Friday (Chainlink)</th><th class="r">Weekend price</th><th class="r">Gap</th>
-          <th>Sources</th><th class="r">Measured 2% depth</th><th class="r">Seized if reopened</th><th class="r">Seized ÷ depth</th>
-        </tr></thead>
-        <tbody id="stockBody"></tbody>
-      </table></div>
-    </section>
-
-    <section>
       <h2><span>The book</span><span class="hint"><span id="sortBtns"></span> <span id="bookHint"></span></span></h2>
       <div class="table-wrap"><table>
         <thead><tr>
@@ -170,15 +198,8 @@
         <tbody id="bookBody"></tbody>
       </table>
       <div id="bookMore" class="more"></div></div>
-    </section>
-
-    <section>
-      <div class="tabs" id="tabs">
-        <button class="tab active" data-pane="safety">Margin of safety</button>
-        <button class="tab" data-pane="pools">Pools &amp; depth</button>
-        <button class="tab" data-pane="how">How it works</button>
       </div>
-      <div id="pane-safety" class="pane active">
+      <div id="pane-safety" class="pane">
         <div class="table-wrap"><table>
           <thead><tr><th>Token</th><th class="r">Smallest drop that liquidates anyone</th><th>Borrower</th><th class="r">HF</th><th class="r">Debt</th><th class="r">Debt at risk, token falls 5%</th><th class="r">10%</th><th class="r">20%</th></tr></thead>
           <tbody id="safetyBody"></tbody>
@@ -221,6 +242,8 @@ let scenario = null;       // {gap, ticker} or null for live
 let showAll = false;
 let sortBy = 'hf';          // 'hf' (lowest weekend HF first) or 'debt' (largest debt first)
 let reqSeq = 0;
+let ledger = null;         // /api/ledger
+let backtest = null;       // /api/backtest
 
 // ---------- helpers ----------
 const $ = (id) => document.getElementById(id);
@@ -267,6 +290,51 @@ async function load() {
 }
 
 // ---------- render ----------
+async function loadLedger() {
+  try { const r = await fetch('/api/ledger'); const j = await r.json(); if (r.ok && !j.error) ledger = j; } catch (_e) { /* keep the last good value */ }
+  try { if (!backtest) { const r = await fetch('/api/backtest'); const j = await r.json(); if (r.ok && !j.error) backtest = j; } } catch (_e) { /* optional */ }
+  if (state) { renderTicket(); renderRecord(); }
+}
+function fmtET(ms) { return new Date(ms).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) + ' ET'; }
+function txLink(h) { return el('a', { href: `${SCAN}/tx/${h}`, target: '_blank', rel: 'noopener noreferrer', class: 'num', text: shortAddr(h) }); }
+
+// The ticket: a locked on-chain prediction if one exists for this weekend, otherwise the live estimate, clearly NOT locked.
+function renderTicket() {
+  const head = $('ticketHead'), foot = $('ticketFoot');
+  head.textContent = ''; foot.textContent = '';
+  if (state.scenario) { head.append(el('span', { class: 'tag est', text: 'SCENARIO' }), 'hypothetical, not a prediction'); return; }
+  const wid = ledger && ledger.live.weekendId;
+  const mine = ledger ? ledger.commits.filter((c) => c.weekendId === wid).sort((a, b) => b.committedAt - a.committedAt) : [];
+  const locks = ledger ? ledger.live.lockTimes : null;
+  if (mine.length) {
+    const c = mine[0];
+    head.append(el('span', { class: 'tag locked', text: 'LOCKED ON BASE' }), `Prediction · weekend ${wid} · ${c.label.replace(/-/g, ' ')} · tx `, txLink(c.txHash), c.revealedTx ? ' · revealed' : ' · reveal after the feed reopens');
+    foot.append(el('span', { text: `commit hash ${c.hash}` }), el('span', { text: 'The figures above are the live estimate and move; the locked forecast is the one committed at that time (see The record).' }));
+  } else {
+    const next = locks ? Object.entries(locks).find(([, t]) => t > Date.now()) : null;
+    head.append(el('span', { class: 'tag est', text: 'LIVE ESTIMATE · NOT LOCKED' }), next ? `locks on Base ${fmtET(next[1])}` : 'no lock scheduled before this reopen');
+    const lines = [];
+    if (ledger) lines.push(`keccak256 of this estimate if locked now: ${ledger.live.hash}`);
+    lines.push(ledger && ledger.contracts.ledger ? `PredictionLedger ${ledger.contracts.ledger}` : 'Contracts are not deployed on mainnet yet: nothing is locked on chain.');
+    foot.append(...lines.map((t) => el('span', { text: t })));
+  }
+}
+function renderRecord() {
+  const cb = $('commitBody'); cb.textContent = '';
+  const commits = ledger ? [...ledger.commits].sort((a, b) => b.committedAt - a.committedAt) : [];
+  if (!commits.length) cb.append(el('tr', {}, el('td', { colspan: 5, class: 'dim', text: ledger && ledger.contracts.ledger ? 'No predictions committed yet.' : 'None yet. Predictions are committed to the PredictionLedger contract on Base before each Sunday open; the contract is not deployed on mainnet yet.' })));
+  for (const c of commits) cb.append(el('tr', {}, td(String(c.weekendId), 'mono'), td(c.label.replace(/-/g, ' ')), td(c.hash, 'mono dim'), td(txLink(c.txHash)), td(c.revealedTx ? txLink(c.revealedTx) : 'after reopen', c.revealedTx ? '' : 'dim')));
+  const bb = $('backBody'); bb.textContent = '';
+  if (!backtest) { bb.append(el('tr', {}, el('td', { colspan: 8, class: 'dim', text: 'Backtest not available.' }))); return; }
+  for (const w of backtest.results) {
+    const sun = w.slots[1];
+    bb.append(el('tr', {}, td(w.freeze.slice(0, 10), 'mono'), td(String(sun.borrowers), 'r mono'), td(usd0(sun.totalDebtUSDC), 'r mono'), td(String(w.actualInWindow.length), 'r mono'),
+      td(String(sun.predicted), 'r mono'), td(`${sun.hits} / ${sun.misses} / ${sun.falseAlarms}`, 'r mono'),
+      td(sun.smallestGapPct == null ? '—' : sun.smallestGapPct.toFixed(1) + '%', 'r mono'), td(`${usd0(sun.debtAtRisk5)} / ${usd0(sun.debtAtRisk10)}`, 'r mono')));
+  }
+  $('backNote').textContent = 'Each row rebuilds the book and the weekend price at Sunday 18:00 ET from archive reads, then compares with real LiquidationCall events in the six hours after the feed restarted. Prices are single-block spot readings, not 30-minute averages, and the perpetual mark uses today’s token multiplier. A forecast that matches a loan which was already below 1.0 at Friday’s price is not evidence the weekend gap was predicted.';
+}
+
 function render() {
   renderBanner();
   if (!state) { $('headline').textContent = fetchError ? 'Data is unavailable right now.' : 'Loading the book from Base…'; return; }
@@ -314,6 +382,7 @@ function renderHero() {
   const st = state.positionStats;
   $('headlineSub').textContent = `${st.borrowers} borrowers · ${usd0(st.totalDebtUSDC)} borrowed · liquidators would repay ${usd0(sim.totalRepayRequiredUSDC)}` +
     (n > 0 ? ` and seize ${usd0(Object.values(sim.seizedByToken).reduce((s, v) => s + v.totalSeizedUSD, 0))} of stock` : '') + '.';
+  renderTicket();
   tickCountdown();
 }
 function tickCountdown() {
@@ -333,7 +402,7 @@ function sourceText(sh) {
   if (s.hyperliquidPerp) parts.push(`perp ${usd2(s.hyperliquidPerp)}`);
   if (s.uniswapV4Spot) parts.push(`Uni v4 ${usd2(s.uniswapV4Spot)}`);
   if (s.aerodromeSpot) parts.push(`Aero ${usd2(s.aerodromeSpot)}`);
-  return parts.length ? parts.join(' · ') + (parts.length === 1 ? '  (1 source)' : '') : 'no live source: shown at Friday price';
+  return parts.length ? parts.join(' · ') + (parts.length === 1 ? '  (1 source: low confidence)' : '') : 'no live source: shown at Friday price';
 }
 function renderStocks() {
   const body = $('stockBody'); body.textContent = '';
@@ -501,7 +570,9 @@ $('how').append(
   el('h3', { text: 'The book' }),
   el('p', { text: 'Every borrower with debt in the Spoke, read from the contract: supplied amount per stock, which supplies count as collateral, the collateral factor, and the USDC debt. The health factor computed here is checked against the Spoke’s own number for every borrower (a test in the repository), at the same block.' }),
   el('h3', { text: 'The reopening simulation' }),
-  el('p', { text: 'For every loan under 1.0 at the weekend price, the page applies the Spoke’s liquidation rules: repay just enough debt to reach the target health factor, with the bonus and fee configured per stock on the Spoke. It assumes the liquidator takes the loan’s largest collateral, limited to what the borrower holds in that stock.' }),
+  el('p', { text: 'For every loan under 1.0 at the weekend price, the page applies the Spoke’s liquidation rules: repay just enough debt to reach the target health factor, with the bonus and fee configured per stock on the Spoke. It assumes the liquidator takes the loan’s largest collateral, limited to what the borrower holds in that stock. The Spoke’s dust rule applies: if repaying to target would leave under $1,000 of debt or collateral, all of it is liquidated. The figures are checked against real liquidations on a fork of Base (repay and seized amounts within 0.1%).' }),
+  el('h3', { text: 'On chain' }),
+  el('p', { text: 'A publisher writes the weekend price to a WeekendPrice contract on Base every few minutes while the feed is frozen, and locks a hash of each forecast in a PredictionLedger contract before the feed reopens. After the reopen the forecast is revealed and scored against the real liquidations. The publisher is Sunday Open itself: the contract checks sanity but not the signals behind the price. A WeekendGuard contract lets a lending app use the lower of the two prices for new borrows only; it can never raise a price or trigger a liquidation. Until the contracts are deployed on mainnet, the page says nothing is locked.' }),
   el('h3', { text: 'Depth' }),
   el('p', { text: 'Depth is measured, not assumed: the Uniswap v4 quoter is asked what selling sizes from $250 to $250,000 would return, and depth is the USDC received when shortfall against the pool’s spot price (fees included) reaches 2%. When seized stock exceeds this, the real price impact is unknown and the page shows the ratio instead of guessing.' }),
   el('h3', { text: 'Not modelled' }),
@@ -516,7 +587,8 @@ $('how').append(
 // ---------- boot ----------
 setInterval(() => { tickCountdown(); tickUpdated(); }, 1000);
 setInterval(load, 30000);
-load();
+setInterval(loadLedger, 60000);
+load().then(loadLedger);
 </script>
 </body>
 </html>
