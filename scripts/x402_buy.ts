@@ -30,7 +30,10 @@ if (bal < 6000n) {
 }
 
 const fetchPaid = wrapFetchWithPaymentFromConfig(fetch, { schemes: [{ network, client: new ExactEvmScheme(account) }] });
-for (const path of ['/x402/weekend-price', '/x402/forecast']) {
+let first = true;
+for (const path of (process.env.X402_PATHS || '/x402/weekend-price,/x402/forecast').split(',')) {
+  if (!first) await new Promise((r) => setTimeout(r, 6000)); // the public testnet facilitator can race its own settlement nonces
+  first = false;
   const res = await fetchPaid(baseUrl + path);
   const settle = res.headers.get('PAYMENT-RESPONSE') || res.headers.get('X-PAYMENT-RESPONSE');
   console.log(`\nGET ${path} -> HTTP ${res.status}`);
