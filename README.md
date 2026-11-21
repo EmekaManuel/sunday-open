@@ -142,7 +142,7 @@ curl -i https://<host>/x402/weekend-price      # 402 with a PAYMENT-REQUIRED hea
 X402_BASE_URL=http://localhost:3100 node --experimental-strip-types scripts/x402_buy.ts   # pays for one request to each, on Base Sepolia
 ```
 
-They are **off unless `X402_PAY_TO` is set** (and off on the hosted app until it is configured), and the buyer script refuses a mainnet network unless `X402_ALLOW_MAINNET=1`. On Base Sepolia, a buyer paid for one request to each endpoint and both settled on chain; the public test facilitator once rejected a settlement (a nonce clash on back-to-back requests) and the retry worked, so an agent client should retry. On Base mainnet (Coinbase's facilitator), one request to each endpoint settled for $0.006 in total: [`0xb6e403b2…`](https://basescan.org/tx/0xb6e403b2f25911ab012bdf2305ba45c346602482aa6b1e6adc743c741c04f4fb) and [`0x9c4f5a33…`](https://basescan.org/tx/0x9c4f5a33e8164ca5df43a506dc219f3026a8c40c0abb56244088b8186bec65dd). Self-payment is refused by the facilitator, so the payer and the payee must be different addresses. Both endpoints return estimates labelled as such. Information, not advice.
+They are **off unless `X402_PAY_TO` is set** (it is on, on Base mainnet, on the hosted app), and the buyer script refuses a mainnet network unless `X402_ALLOW_MAINNET=1`. On Base Sepolia, a buyer paid for one request to each endpoint and both settled on chain; the public test facilitator once rejected a settlement (a nonce clash on back-to-back requests) and the retry worked, so an agent client should retry. On Base mainnet (Coinbase's facilitator), one request to each endpoint settled for $0.006 in total: [`0xb6e403b2…`](https://basescan.org/tx/0xb6e403b2f25911ab012bdf2305ba45c346602482aa6b1e6adc743c741c04f4fb) and [`0x9c4f5a33…`](https://basescan.org/tx/0x9c4f5a33e8164ca5df43a506dc219f3026a8c40c0abb56244088b8186bec65dd). The hosted app does the same: a request to `https://sunday-open.fly.dev/x402/weekend-price` settled in [`0x4ebd193c7b…`](https://basescan.org/tx/0x4ebd193c7bb9a9ac4c83627d83c20b13a869749dfe08fcba8fb34b36b508c6b9). Self-payment is refused by the facilitator, so the payer and the payee must be different addresses. Both endpoints return estimates labelled as such. Information, not advice.
 
 ## How it works
 
@@ -229,7 +229,7 @@ seed/                  Saved borrower and pool indexes for a fast first boot
 - **The Fly app is a live read.** The weekend tape on it only has history from its first boot.
 - **The demo market is a fork demo.** It is not audited and is not for real funds.
 - **A Morpho Blue market can't use the guard as it stands**, and the keeper that would pause borrowing through vault caps is not built ([docs/MORPHO.md](docs/MORPHO.md)).
-- **x402 is off on the hosted app** until it is configured there; it has been run on Base mainnet from a local server (see above).
+- **x402 on the hosted app** takes real USDC on Base mainnet at $0.001 and $0.005 a request, paid to the publisher address, and returns estimates labelled as such.
 - **Holiday behaviour** (Thanksgiving, Nov 26) has not been observed yet.
 
 ## Tests and verification
