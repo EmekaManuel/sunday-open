@@ -47,6 +47,10 @@ Median of the signals available per stock: the best qualifying Uniswap v4 pool, 
 3. `keccak256(utf8(json))` equals the committed hash (the contract checks it too). The JSON is canonical (sorted keys, integers and strings only).
 4. Score it: `node --experimental-strip-types src/cli.ts score <prediction.json>` compares against the Spoke's real `LiquidationCall` events.
 
+## Using the guard in other lending apps
+
+`WeekendGuard` is safe to use only where borrowing and liquidation can use different prices. A single-oracle market such as Morpho Blue can't use it directly; [docs/MORPHO.md](docs/MORPHO.md) explains why, what works today (a vault-level cap pause), and the smallest change that would make it safe.
+
 ## Contract addresses (Base mainnet)
 
 Not deployed yet. They will be listed here with transaction hashes.
