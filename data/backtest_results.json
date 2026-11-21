@@ -1,0 +1,626 @@
+{
+  "generatedAt": "2026-11-21T08:08:09.419Z",
+  "label": "RETROACTIVE backtest, not a locked prediction",
+  "results": [
+    {
+      "freeze": "2026-09-26T00:00:00.000Z",
+      "reopen": "2026-09-28T00:00:00.000Z",
+      "reopenBlock": 51882126,
+      "actualInWindow": [],
+      "slots": [
+        {
+          "slot": "saturday-noon-et",
+          "block": 51824526,
+          "time": "2026-09-26T16:00:00.000Z",
+          "borrowers": 18,
+          "totalDebtUSDC": 409921.948832,
+          "gapPct": {
+            "AAPLc": -0.3521967195463931,
+            "AMZNc": -0.07610654916883546,
+            "GOOGLc": -0.021849008030296647,
+            "METAc": -0.12888466299580112,
+            "MSFTc": -0.10387143110891651,
+            "NVDAc": -0.24380123441780419,
+            "TSLAc": -0.09571218026116422
+          },
+          "sources": {
+            "AAPLc": 1,
+            "AMZNc": 1,
+            "GOOGLc": 1,
+            "METAc": 1,
+            "MSFTc": 1,
+            "NVDAc": 1,
+            "TSLAc": 1
+          },
+          "predicted": 0,
+          "predictedRepayUSDC": 0,
+          "hits": 0,
+          "falseAlarms": 0,
+          "misses": 0,
+          "smallestGapPct": -22.741614203907993,
+          "debtAtRisk5": 0,
+          "debtAtRisk10": 0
+        },
+        {
+          "slot": "sunday-1800-et",
+          "block": 51878526,
+          "time": "2026-09-27T22:00:00.000Z",
+          "borrowers": 29,
+          "totalDebtUSDC": 421820.63879100006,
+          "gapPct": {
+            "AAPLc": -0.302393325186195,
+            "AMZNc": 0.20829160825154486,
+            "GOOGLc": 0.26947110908258765,
+            "METAc": 0.13822182359688326,
+            "MSFTc": -0.1656536949655076,
+            "NVDAc": -0.008548118168997216,
+            "TSLAc": 0.2748905379217855
+          },
+          "sources": {
+            "AAPLc": 1,
+            "AMZNc": 1,
+            "GOOGLc": 1,
+            "METAc": 1,
+            "MSFTc": 1,
+            "NVDAc": 1,
+            "TSLAc": 1
+          },
+          "predicted": 0,
+          "predictedRepayUSDC": 0,
+          "hits": 0,
+          "falseAlarms": 0,
+          "misses": 0,
+          "smallestGapPct": -22.965296015395488,
+          "debtAtRisk5": 0,
+          "debtAtRisk10": 0
+        }
+      ]
+    },
+    {
+      "freeze": "2026-10-03T00:00:00.000Z",
+      "reopen": "2026-10-05T00:00:00.000Z",
+      "reopenBlock": 52184526,
+      "actualInWindow": [],
+      "slots": [
+        {
+          "slot": "saturday-noon-et",
+          "block": 52126926,
+          "time": "2026-10-03T16:00:00.000Z",
+          "borrowers": 70,
+          "totalDebtUSDC": 1216722.2173040004,
+          "gapPct": {
+            "AAPLc": -0.03840236093087533,
+            "AMZNc": 0.1667455955683011,
+            "GOOGLc": 0.07441453346989656,
+            "METAc": 0.09683310467854313,
+            "MSFTc": 0.30204328412090864,
+            "NVDAc": -0.01268333439704943,
+            "TSLAc": 0.11610325089102679
+          },
+          "sources": {
+            "AAPLc": 1,
+            "AMZNc": 1,
+            "GOOGLc": 1,
+            "METAc": 1,
+            "MSFTc": 1,
+            "NVDAc": 1,
+            "TSLAc": 1
+          },
+          "predicted": 0,
+          "predictedRepayUSDC": 0,
+          "hits": 0,
+          "falseAlarms": 0,
+          "misses": 0,
+          "smallestGapPct": -6.927853922753867,
+          "debtAtRisk5": 2243.4039,
+          "debtAtRisk10": 3201.914006
+        },
+        {
+          "slot": "sunday-1800-et",
+          "block": 52180926,
+          "time": "2026-10-04T22:00:00.000Z",
+          "borrowers": 72,
+          "totalDebtUSDC": 1216806.594295,
+          "gapPct": {
+            "AAPLc": 0.054551699926757256,
+            "AMZNc": 0.35378719441580603,
+            "GOOGLc": 0.5296563807046547,
+            "METAc": 0.17378838548391143,
+            "MSFTc": 0.28654544059739623,
+            "NVDAc": 0.14932229530033736,
+            "TSLAc": 0.6534182957122688
+          },
+          "sources": {
+            "AAPLc": 1,
+            "AMZNc": 1,
+            "GOOGLc": 1,
+            "METAc": 1,
+            "MSFTc": 1,
+            "NVDAc": 1,
+            "TSLAc": 1
+          },
+          "predicted": 0,
+          "predictedRepayUSDC": 0,
+          "hits": 0,
+          "falseAlarms": 0,
+          "misses": 0,
+          "smallestGapPct": -6.996877006983709,
+          "debtAtRisk5": 2243.483089,
+          "debtAtRisk10": 3202.027029
+        }
+      ]
+    },
+    {
+      "freeze": "2026-10-10T00:00:00.000Z",
+      "reopen": "2026-10-12T00:00:00.000Z",
+      "reopenBlock": 52486926,
+      "actualInWindow": [],
+      "slots": [
+        {
+          "slot": "saturday-noon-et",
+          "block": 52429326,
+          "time": "2026-10-10T16:00:00.000Z",
+          "borrowers": 134,
+          "totalDebtUSDC": 1546224.6245909994,
+          "gapPct": {
+            "AAPLc": -0.19173688201531203,
+            "AMZNc": 0.20626432391136884,
+            "GOOGLc": -0.17021276494779672,
+            "METAc": -0.061137433770354646,
+            "MSFTc": -0.29430435177588055,
+            "NVDAc": 0.08251495845439025,
+            "TSLAc": -0.3346659200708315
+          },
+          "sources": {
+            "AAPLc": 1,
+            "AMZNc": 1,
+            "GOOGLc": 1,
+            "METAc": 1,
+            "MSFTc": 1,
+            "NVDAc": 1,
+            "TSLAc": 1
+          },
+          "predicted": 0,
+          "predictedRepayUSDC": 0,
+          "hits": 0,
+          "falseAlarms": 0,
+          "misses": 0,
+          "smallestGapPct": -5.448991376524768,
+          "debtAtRisk5": 518.26909,
+          "debtAtRisk10": 4527.89876
+        },
+        {
+          "slot": "sunday-1800-et",
+          "block": 52483326,
+          "time": "2026-10-11T22:00:00.000Z",
+          "borrowers": 138,
+          "totalDebtUSDC": 1597798.1730949997,
+          "gapPct": {
+            "AAPLc": -0.12045163025708129,
+            "AMZNc": 0.4354469060351361,
+            "GOOGLc": -0.1730496443804594,
+            "METAc": 0.30012922270820974,
+            "MSFTc": -0.3465355861659648,
+            "NVDAc": 0.35626125474156545,
+            "TSLAc": -0.01692862630708469
+          },
+          "sources": {
+            "AAPLc": 1,
+            "AMZNc": 1,
+            "GOOGLc": 1,
+            "METAc": 1,
+            "MSFTc": 1,
+            "NVDAc": 1,
+            "TSLAc": 1
+          },
+          "predicted": 0,
+          "predictedRepayUSDC": 0,
+          "hits": 0,
+          "falseAlarms": 0,
+          "misses": 0,
+          "smallestGapPct": -5.797358200057426,
+          "debtAtRisk5": 518.292577,
+          "debtAtRisk10": 3228.836005
+        }
+      ]
+    },
+    {
+      "freeze": "2026-10-17T00:00:00.000Z",
+      "reopen": "2026-10-19T00:00:00.000Z",
+      "reopenBlock": 52789326,
+      "actualInWindow": [],
+      "slots": [
+        {
+          "slot": "saturday-noon-et",
+          "block": 52731726,
+          "time": "2026-10-17T16:00:00.000Z",
+          "borrowers": 171,
+          "totalDebtUSDC": 3965854.8950750004,
+          "gapPct": {
+            "AAPLc": -0.16102788552662253,
+            "AMZNc": -0.38225228252175625,
+            "GOOGLc": -0.15076027700879316,
+            "METAc": -0.12856920772443226,
+            "MSFTc": -0.289531451063524,
+            "NVDAc": 0.09117475483276717,
+            "TSLAc": -0.5958024907826355
+          },
+          "sources": {
+            "AAPLc": 1,
+            "AMZNc": 1,
+            "GOOGLc": 1,
+            "METAc": 1,
+            "MSFTc": 1,
+            "NVDAc": 1,
+            "TSLAc": 1
+          },
+          "predicted": 0,
+          "predictedRepayUSDC": 0,
+          "hits": 0,
+          "falseAlarms": 0,
+          "misses": 0,
+          "smallestGapPct": -0.22864414477612935,
+          "debtAtRisk5": 518.478812,
+          "debtAtRisk10": 7226.598653
+        },
+        {
+          "slot": "sunday-1800-et",
+          "block": 52785726,
+          "time": "2026-10-18T22:00:00.000Z",
+          "borrowers": 170,
+          "totalDebtUSDC": 4074589.386674001,
+          "gapPct": {
+            "AAPLc": -0.10571382271170052,
+            "AMZNc": -0.29419416416011573,
+            "GOOGLc": -0.08598046946218448,
+            "METAc": -0.6824057976770588,
+            "MSFTc": -0.36333358564833707,
+            "NVDAc": -0.48860315284224637,
+            "TSLAc": -1.1081077228204592
+          },
+          "sources": {
+            "AAPLc": 1,
+            "AMZNc": 1,
+            "GOOGLc": 1,
+            "METAc": 1,
+            "MSFTc": 1,
+            "NVDAc": 1,
+            "TSLAc": 1
+          },
+          "predicted": 0,
+          "predictedRepayUSDC": 0,
+          "hits": 0,
+          "falseAlarms": 0,
+          "misses": 0,
+          "smallestGapPct": -5.204272475653415,
+          "debtAtRisk5": 2481.64769,
+          "debtAtRisk10": 6728.894050999999
+        }
+      ]
+    },
+    {
+      "freeze": "2026-10-24T00:00:00.000Z",
+      "reopen": "2026-10-26T00:00:00.000Z",
+      "reopenBlock": 53091726,
+      "actualInWindow": [
+        {
+          "user": "0xf12a167793205316d79013b317fac751628e6a95",
+          "repayUSDC": 693.161182,
+          "seizedRaw": "209884881",
+          "collateralReserveId": 0,
+          "block": 53091740
+        }
+      ],
+      "slots": [
+        {
+          "slot": "saturday-noon-et",
+          "block": 53034126,
+          "time": "2026-10-24T16:00:00.000Z",
+          "borrowers": 167,
+          "totalDebtUSDC": 5106629.712514002,
+          "gapPct": {
+            "AAPLc": -0.23514240358350155,
+            "AMZNc": -0.22737928983044817,
+            "GOOGLc": -0.8268058455271674,
+            "METAc": 0.0004690234806386733,
+            "MSFTc": -0.85307712451475,
+            "NVDAc": -0.1871431873398881,
+            "TSLAc": -0.6001399429463269
+          },
+          "sources": {
+            "AAPLc": 1,
+            "AMZNc": 1,
+            "GOOGLc": 1,
+            "METAc": 1,
+            "MSFTc": 1,
+            "NVDAc": 1,
+            "TSLAc": 1
+          },
+          "predicted": 1,
+          "predictedRepayUSDC": 693.067812,
+          "hits": 1,
+          "falseAlarms": 0,
+          "misses": 0,
+          "smallestGapPct": 0,
+          "debtAtRisk5": 894.286674,
+          "debtAtRisk10": 7255.050494000001
+        },
+        {
+          "slot": "sunday-1800-et",
+          "block": 53088126,
+          "time": "2026-10-25T22:00:00.000Z",
+          "borrowers": 151,
+          "totalDebtUSDC": 5105922.701219,
+          "gapPct": {
+            "AAPLc": -0.11703998510878488,
+            "AMZNc": 0.3211543406252623,
+            "GOOGLc": -0.22701810198826966,
+            "METAc": 0.4116461626575841,
+            "MSFTc": -0.539176551284747,
+            "NVDAc": 0.7402920992478375,
+            "TSLAc": 0.32025405027181164
+          },
+          "sources": {
+            "AAPLc": 1,
+            "AMZNc": 1,
+            "GOOGLc": 1,
+            "METAc": 1,
+            "MSFTc": 1,
+            "NVDAc": 1,
+            "TSLAc": 1
+          },
+          "predicted": 1,
+          "predictedRepayUSDC": 693.155379,
+          "hits": 1,
+          "falseAlarms": 0,
+          "misses": 0,
+          "smallestGapPct": 0,
+          "debtAtRisk5": 894.399664,
+          "debtAtRisk10": 5283.4225
+        }
+      ]
+    },
+    {
+      "freeze": "2026-10-31T00:00:00.000Z",
+      "reopen": "2026-11-02T01:00:00.000Z",
+      "reopenBlock": 53395926,
+      "actualInWindow": [],
+      "slots": [
+        {
+          "slot": "saturday-noon-et",
+          "block": 53336526,
+          "time": "2026-10-31T16:00:00.000Z",
+          "borrowers": 178,
+          "totalDebtUSDC": 5187870.375137001,
+          "gapPct": {
+            "AAPLc": 0.007095014274760332,
+            "AMZNc": 0.0868809730668903,
+            "GOOGLc": 0.12800788880757324,
+            "METAc": 0.16339869301236998,
+            "MSFTc": 0.29996201078345147,
+            "NVDAc": -0.48813907312736043,
+            "TSLAc": -0.1456246149409333,
+            "SPCXc": 0.5987144168962334
+          },
+          "sources": {
+            "AAPLc": 1,
+            "AMZNc": 1,
+            "GOOGLc": 1,
+            "METAc": 1,
+            "MSFTc": 1,
+            "NVDAc": 1,
+            "TSLAc": 1,
+            "SPCXc": 1
+          },
+          "predicted": 0,
+          "predictedRepayUSDC": 0,
+          "hits": 0,
+          "falseAlarms": 0,
+          "misses": 0,
+          "smallestGapPct": -3.774075191226467,
+          "debtAtRisk5": 51148.8024,
+          "debtAtRisk10": 304368.70059400005
+        },
+        {
+          "slot": "sunday-1800-et",
+          "block": 53392326,
+          "time": "2026-11-01T23:00:00.000Z",
+          "borrowers": 182,
+          "totalDebtUSDC": 5105123.765457003,
+          "gapPct": {
+            "AAPLc": -0.06544538424427294,
+            "AMZNc": 0.2949791121492816,
+            "GOOGLc": 0.31283116132959554,
+            "METAc": 0.36111111131341994,
+            "MSFTc": 0.40917322464835854,
+            "NVDAc": -0.07707458737090966,
+            "TSLAc": -0.23074128862138873,
+            "SPCXc": 0.9660238751147826
+          },
+          "sources": {
+            "AAPLc": 1,
+            "AMZNc": 1,
+            "GOOGLc": 1,
+            "METAc": 1,
+            "MSFTc": 1,
+            "NVDAc": 1,
+            "TSLAc": 1,
+            "SPCXc": 1
+          },
+          "predicted": 0,
+          "predictedRepayUSDC": 0,
+          "hits": 0,
+          "falseAlarms": 0,
+          "misses": 0,
+          "smallestGapPct": -3.9392061652897152,
+          "debtAtRisk5": 51155.279193,
+          "debtAtRisk10": 304557.249028
+        }
+      ]
+    },
+    {
+      "freeze": "2026-11-07T01:00:00.000Z",
+      "reopen": "2026-11-09T01:00:00.000Z",
+      "reopenBlock": 54978126,
+      "actualInWindow": [
+        {
+          "user": "0x97c2301be25bfe220b9bf77e82d2680d5a27d135",
+          "repayUSDC": 25.071226,
+          "seizedRaw": "14731837",
+          "collateralReserveId": 5,
+          "block": 55052366
+        }
+      ],
+      "slots": [
+        {
+          "slot": "saturday-noon-et",
+          "block": 54402126,
+          "time": "2026-11-07T17:00:00.000Z",
+          "borrowers": 237,
+          "totalDebtUSDC": 6784898.209941995,
+          "gapPct": {
+            "AAPLc": -0.12337216773991003,
+            "AMZNc": -0.13565236800008454,
+            "GOOGLc": -0.4263478551561538,
+            "METAc": -0.044585568236392654,
+            "MSFTc": -0.15325927647464,
+            "NVDAc": -0.06481746962492813,
+            "TSLAc": -0.31274392711233323,
+            "SPCXc": -0.41132621130329583
+          },
+          "sources": {
+            "AAPLc": 2,
+            "AMZNc": 2,
+            "GOOGLc": 2,
+            "METAc": 2,
+            "MSFTc": 2,
+            "NVDAc": 2,
+            "TSLAc": 2,
+            "SPCXc": 2
+          },
+          "predicted": 0,
+          "predictedRepayUSDC": 0,
+          "hits": 0,
+          "falseAlarms": 0,
+          "misses": 1,
+          "smallestGapPct": -2.0896700384338747,
+          "debtAtRisk5": 16751.799865,
+          "debtAtRisk10": 22431.087114999995
+        },
+        {
+          "slot": "sunday-1800-et",
+          "block": 54942126,
+          "time": "2026-11-08T23:00:00.000Z",
+          "borrowers": 235,
+          "totalDebtUSDC": 6723499.543488001,
+          "gapPct": {
+            "AAPLc": -1.0139427064832138,
+            "AMZNc": -0.7006773911743116,
+            "GOOGLc": -1.024814856389323,
+            "METAc": -0.8336850813309369,
+            "MSFTc": -1.0478406550208148,
+            "NVDAc": -3.219213150487427,
+            "TSLAc": -1.4614328229997557,
+            "SPCXc": -0.8315250031129229
+          },
+          "sources": {
+            "AAPLc": 2,
+            "AMZNc": 2,
+            "GOOGLc": 2,
+            "METAc": 2,
+            "MSFTc": 2,
+            "NVDAc": 2,
+            "TSLAc": 2,
+            "SPCXc": 2
+          },
+          "predicted": 0,
+          "predictedRepayUSDC": 0,
+          "hits": 0,
+          "falseAlarms": 0,
+          "misses": 1,
+          "smallestGapPct": -4.513006621709892,
+          "debtAtRisk5": 3751.162756,
+          "debtAtRisk10": 9370.377471000003
+        }
+      ]
+    },
+    {
+      "freeze": "2026-11-14T01:00:00.000Z",
+      "reopen": "2026-11-16T01:00:00.000Z",
+      "reopenBlock": 58002126,
+      "actualInWindow": [],
+      "slots": [
+        {
+          "slot": "saturday-noon-et",
+          "block": 57426126,
+          "time": "2026-11-14T17:00:00.000Z",
+          "borrowers": 262,
+          "totalDebtUSDC": 7265966.633985999,
+          "gapPct": {
+            "AAPLc": -0.04959100057776671,
+            "AMZNc": -1.1752476440690578,
+            "GOOGLc": -1.9222595463633954,
+            "METAc": -0.7965307493806504,
+            "MSFTc": -0.5340294902811917,
+            "NVDAc": -0.7890067561458116,
+            "TSLAc": -1.0011159348587357,
+            "SPCXc": -1.1950231116355798
+          },
+          "sources": {
+            "AAPLc": 2,
+            "AMZNc": 2,
+            "GOOGLc": 2,
+            "METAc": 2,
+            "MSFTc": 2,
+            "NVDAc": 2,
+            "TSLAc": 2,
+            "SPCXc": 2
+          },
+          "predicted": 0,
+          "predictedRepayUSDC": 0,
+          "hits": 0,
+          "falseAlarms": 0,
+          "misses": 0,
+          "smallestGapPct": -3.6863791831850077,
+          "debtAtRisk5": 12000.803825,
+          "debtAtRisk10": 23116.953452
+        },
+        {
+          "slot": "sunday-1800-et",
+          "block": 57966126,
+          "time": "2026-11-15T23:00:00.000Z",
+          "borrowers": 261,
+          "totalDebtUSDC": 7375297.558038999,
+          "gapPct": {
+            "AAPLc": 0.2518121218861918,
+            "AMZNc": -0.25720348872046966,
+            "GOOGLc": -0.12951340377137965,
+            "METAc": -0.43661683726788547,
+            "MSFTc": -0.09177388691743028,
+            "NVDAc": 2.919485435733896,
+            "TSLAc": 0.3769018255967564,
+            "SPCXc": 2.201573498714985
+          },
+          "sources": {
+            "AAPLc": 2,
+            "AMZNc": 2,
+            "GOOGLc": 2,
+            "METAc": 2,
+            "MSFTc": 2,
+            "NVDAc": 1,
+            "TSLAc": 2,
+            "SPCXc": 2
+          },
+          "predicted": 0,
+          "predictedRepayUSDC": 0,
+          "hits": 0,
+          "falseAlarms": 0,
+          "misses": 0,
+          "smallestGapPct": -8.728768125840707,
+          "debtAtRisk5": 0,
+          "debtAtRisk10": 11422.151664999998
+        }
+      ]
+    }
+  ]
+}
