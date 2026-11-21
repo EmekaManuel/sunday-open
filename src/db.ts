@@ -177,6 +177,11 @@ export class SundayOpenDB {
     return stmt.all();
   }
 
+  /** Read-only helper for the server's history endpoint. */
+  public query(sql: string, params: (string | number)[] = []): unknown[] {
+    return this.db.prepare(sql).all(...params);
+  }
+
   /** Qualifying-pool spot samples since `sinceSec` (unix), oldest first. Feeds the 30-minute TWAP. */
   public getDexSamples(sinceSec: number): { timestamp: number; ticker: string; dex: string; pool_id: string; spot_price: number }[] {
     return this.db

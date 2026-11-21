@@ -168,6 +168,35 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Weekend tape: the shadow price and its gap to the frozen Chainlink value, per recorded state, for the current freeze window.
+  if (url.pathname === '/api/history') {
+    try {
+      const state = await getState();
+      const end = new Date(state.feed.nextReopen).getTime() / 1000;
+      const since = end - 48 * 3600;
+      const tickers = Object.keys(state.shadowPrices);
+      const cols = tickers.map((t) => `json_extract(state_json,'$.shadowPrices.${t}.shadowPrice') AS p_${t}, json_extract(state_json,'$.shadowPrices.${t}.fridayFrozenPrice') AS f_${t}, json_extract(state_json,'$.shadowPrices.${t}.sourceCount') AS n_${t}`).join(', ');
+      const rows = db.query(`SELECT timestamp, ${cols} FROM state_snapshots WHERE timestamp >= ? ORDER BY timestamp`, [since]) as any[];
+      const step = Math.max(1, Math.ceil(rows.length / 500));
+      const keep = rows.filter((_, i) => i % step === 0 || i === rows.length - 1);
+      const body = {
+        start: since, end,
+        t: keep.map((r) => r.timestamp),
+        series: Object.fromEntries(tickers.map((t) => [t, {
+          price: keep.map((r) => r[`p_${t}`]),
+          friday: keep.map((r) => r[`f_${t}`]),
+          sources: keep.map((r) => r[`n_${t}`]),
+        }])),
+      };
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(body));
+    } catch (err: any) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: err?.message || 'Internal error' }));
+    }
+    return;
+  }
+
   // Retroactive backtest results (labelled as such in the file and the page).
   if (url.pathname === '/api/backtest') {
     const f = 'data/backtest_results.json';
