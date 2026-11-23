@@ -159,7 +159,7 @@ async function main(): Promise<void> {
   }
 
   if (command === 'score') {
-    const [file, evFile] = args;
+    const [file, evFile] = args.slice(1).filter((a, i, all) => !a.startsWith('--') && !(all[i - 1] ?? '').startsWith('--'));
     if (!file) { console.log('usage: score <prediction.json> [liquidations.json]  (omit the second to read LiquidationCall logs since --from-block)'); return; }
     const fs = await import('node:fs');
     const { scorePrediction } = await import('./prediction.ts');
